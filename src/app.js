@@ -1,3 +1,5 @@
+import * as sync from './sync.js';
+
 const KEY = 'caderno:v2',
   COLORS = ['#7a3fb0', '#2b7cd3', '#1f9d6b', '#d9822b', '#c2416b'];
 let S = { secs: [], tasks: [] },
@@ -35,6 +37,7 @@ function save() {
   try {
     localStorage.setItem(KEY, JSON.stringify(S));
   } catch (e) {}
+  sync.guardar(S);
 }
 function load() {
   try {
@@ -1010,6 +1013,65 @@ document.getElementById('test').onclick = () => {
 load();
 render();
 checkAlarms();
+
+// --- conta e sincronizacao entre aparelhos ---
+
+const RECADO = {
+  deslogado: 'Notas salvas só neste aparelho',
+  lendo: 'Buscando o caderno…',
+  gravando: 'Salvando…',
+  guardado: 'Tudo salvo',
+  erro: 'Sem conexão. As notas ficam no aparelho',
+};
+
+function renderConta() {
+  const box = document.getElementById('conta');
+  if (!box) return;
+  box.innerHTML = '';
+  if (!sync.ligado) return;
+
+  const u = sync.quem();
+  const recado = RECADO[sync.comoEsta()];
+  if (recado) {
+    const s = el('span', 'estado' + (sync.comoEsta() === 'erro' ? ' ruim' : ''), recado);
+    box.appendChild(s);
+  }
+
+  const b = el('button', 'link', u ? 'Sair' : 'Entrar com o Google');
+  b.onclick = () => (u ? sync.sair() : sync.entrar());
+  if (u) b.title = u.email || '';
+  box.appendChild(b);
+}
+
+/** Troca o caderno inteiro pelo que veio da nuvem, sem perder onde o app estava. */
+function adotar(remoto) {
+  if (!remoto || !remoto.secs || !remoto.secs.length) return;
+  S = remoto;
+  S.fixed = S.fixed || [];
+  S.fixdone = S.fixdone || {};
+  if (!S.secs.some((x) => x.id === cur)) cur = S.secs[0].id;
+  try {
+    localStorage.setItem(KEY, JSON.stringify(S));
+  } catch (e) {}
+  rollover();
+  render();
+}
+
+sync.observar({
+  mudouEstado: renderConta,
+  chegouDeFora: (remoto) => {
+    adotar(remoto);
+    renderConta();
+  },
+});
+renderConta();
+
+if (sync.ligado) {
+  sync.comecar(S).then((remoto) => {
+    adotar(remoto);
+    renderConta();
+  });
+}
 function tick() {
   if (today() !== last) {
     const was = view === last;

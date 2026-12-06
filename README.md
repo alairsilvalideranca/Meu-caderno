@@ -95,6 +95,68 @@ concluídos. As setas ‹ › trocam de mês.
 "Adicionados" conta as notas criadas no mês, "concluídos" as finalizadas no mês. Cada
 tarefa fixa conta 1 por dia.
 
+## Sincronizar entre o celular e o computador
+
+Por padrão o app guarda tudo no navegador de cada aparelho. Ligando o Supabase, ele
+passa a pedir login com o Google e guarda o caderno na nuvem, então o que você escreve
+no celular aparece no computador, e vice-versa.
+
+Enquanto as variáveis não existirem, o app roda exatamente como antes: sem conta, sem
+botão de login e sem nenhuma chamada de rede.
+
+### 1. Criar o projeto no Supabase
+
+1. Crie a conta e o projeto em https://supabase.com/dashboard/new
+2. Abra **SQL Editor** e rode o conteúdo de `supabase/migrations/0001_caderno.sql`. Ele
+   cria a tabela `cadernos`, liga o RLS para cada pessoa alcançar só o próprio caderno
+   e habilita o realtime.
+3. Em **Project Settings → API**, copie o **Project URL** e a **anon public key**.
+
+### 2. Ligar o login com o Google
+
+O Supabase não traz o Google pronto: as credenciais são criadas no Google Cloud.
+
+1. Em https://console.cloud.google.com/apis/credentials, crie um **OAuth client ID** do
+   tipo **Web application**.
+2. No campo **Authorized redirect URIs**, cole a URL de callback do seu projeto, que é o
+   Project URL com `/auth/v1/callback` no fim:
+   `https://xxxxxxxx.supabase.co/auth/v1/callback`
+3. Copie o **Client ID** e o **Client secret**.
+4. No Supabase, em **Authentication → Providers → Google**, ative e cole os dois.
+5. Ainda no Supabase, em **Authentication → URL Configuration**, ponha o endereço do
+   site em **Site URL** e também em **Redirect URLs** (o endereço da Vercel, e
+   `http://localhost:5731` se quiser testar na sua máquina).
+
+### 3. Apontar o app para o projeto
+
+Localmente, copie `.env.example` para `.env.local` e preencha. Na Vercel, as mesmas
+duas variáveis vão em **Settings → Environment Variables**:
+
+```
+VITE_SUPABASE_URL
+VITE_SUPABASE_ANON_KEY
+```
+
+A anon key é pública por natureza, ela vai para o navegador de quem abre o app. Quem
+protege os dados são as políticas de RLS da migração. A `service_role` key não é usada
+em lugar nenhum deste projeto.
+
+### Como a sincronização funciona
+
+O caderno inteiro é um documento JSON, no mesmo formato que já ficava no navegador, e
+cada pessoa tem uma linha na tabela. Ao entrar, o app busca o que está na nuvem; se a
+conta ainda não tem nada, ele sobe o que estava no aparelho. Cada alteração é gravada
+depois de um segundo parado, para uma rajada de edições não virar uma rajada de
+requisições, e o outro aparelho recebe a mudança pelo realtime, sem recarregar.
+
+Uma ressalva: a gravação é do caderno inteiro, então editar nos dois aparelhos ao mesmo
+tempo e offline faz o último a conectar prevalecer. No uso normal, com os aparelhos
+online, o realtime mantém os dois iguais.
+
+O login só funciona com o app hospedado, porque o Google precisa de um endereço de
+retorno. Abrindo o `meu-caderno.html` direto do disco, o app continua no modo de sempre,
+salvando só naquele navegador.
+
 ## Onde ficam as notas
 
 Tudo fica no `localStorage` do navegador, na chave `caderno:v2`, em cada aparelho. Não

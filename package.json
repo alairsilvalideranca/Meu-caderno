@@ -14,5 +14,8 @@
     "prettier": "^3.10.2",
     "vite": "^8.4.1",
     "vite-plugin-singlefile": "^2.3.4"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0"
   }
 }
