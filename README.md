@@ -104,6 +104,19 @@ O app vem com notas de exemplo em 03/12/2026, 02/12/2026, 01/12/2026 e 30/11/202
 criadas uma única vez no primeiro acesso, para dar o que ver na migração das pendentes
 e no histórico. Para começar do zero, limpe o armazenamento do site no navegador.
 
+## Abrir sem instalar nada
+
+O arquivo `meu-caderno.html`, na raiz do repositório, é o app inteiro num arquivo só:
+CSS e JavaScript embutidos, nenhuma dependência externa. Baixe e abra no Chrome, no
+computador ou no celular. As notas ficam salvas no navegador daquele aparelho, e
+continuam lá quando você fecha e abre o arquivo de novo.
+
+Ele é gerado por `npm run build:single`; para regerá-lo depois de mexer no código:
+
+```bash
+npm run build:single && cp dist-single/index.html meu-caderno.html
+```
+
 ## Rodar localmente
 
 Requer Node.js 20 ou mais novo.
