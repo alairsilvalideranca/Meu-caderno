@@ -97,53 +97,49 @@ tarefa fixa conta 1 por dia.
 
 ## Sincronizar entre o celular e o computador
 
-Por padrão o app guarda tudo no navegador de cada aparelho. Ligando o Supabase, ele
-passa a pedir login com o Google e guarda o caderno na nuvem, então o que você escreve
-no celular aparece no computador, e vice-versa.
+No alto à direita há **Entrar**. Sem entrar, o app funciona como sempre funcionou e
+guarda tudo só no navegador daquele aparelho. Entrando, o caderno passa a morar no
+Supabase, e o que você escreve no celular aparece no computador na mesma hora.
 
-Enquanto as variáveis não existirem, o app roda exatamente como antes: sem conta, sem
-botão de login e sem nenhuma chamada de rede.
+Ao lado do botão fica o estado em texto: "Notas salvas só neste aparelho", "Salvando…",
+"Tudo salvo" ou, sem rede, "Sem conexão. As notas ficam no aparelho".
 
-### 1. O projeto no Supabase
+### Entrar
 
-O projeto **meu-caderno** (`xszjhhnuwcrwevsetjak`, região São Paulo) já existe, e a
-migração `supabase/migrations/0001_caderno.sql` já foi aplicada: a tabela `cadernos`
-está criada, com RLS deixando cada pessoa alcançar só a própria linha, e o realtime
-ligado.
+**Por e-mail** funciona desde já, sem nenhuma configuração: digite o endereço, receba um
+código de seis dígitos e digite o código. A sessão fica guardada, então você só faz isso
+uma vez por aparelho.
 
-Para recriar isso em outro projeto, rode o conteúdo daquele arquivo no **SQL Editor** e
-pegue o **Project URL** e a **anon public key** em **Project Settings → API**.
-
-### 2. Ligar o login com o Google
-
-O Supabase não traz o Google pronto: as credenciais são criadas no Google Cloud.
+**Pelo Google** exige credenciais criadas no Google Cloud, que o Supabase não traz
+prontas. Enquanto isso não for feito, o botão do Google nem aparece — o app consulta o
+projeto ao abrir e só oferece o que de fato está ligado.
 
 1. Em https://console.cloud.google.com/apis/credentials, crie um **OAuth client ID** do
    tipo **Web application**.
-2. No campo **Authorized redirect URIs**, cole a URL de callback do seu projeto, que é o
-   Project URL com `/auth/v1/callback` no fim:
-   `https://xxxxxxxx.supabase.co/auth/v1/callback`
-3. Copie o **Client ID** e o **Client secret**.
-4. No Supabase, em **Authentication → Providers → Google**, ative e cole os dois.
-5. Ainda no Supabase, em **Authentication → URL Configuration**, ponha o endereço do
-   site em **Site URL** e também em **Redirect URLs** (o endereço da Vercel, e
-   `http://localhost:5731` se quiser testar na sua máquina).
+2. Em **Authorized redirect URIs**, cole
+   `https://xszjhhnuwcrwevsetjak.supabase.co/auth/v1/callback`.
+3. No Supabase, em **Authentication → Providers → Google**, ative e cole o **Client ID**
+   e o **Client secret**.
+4. Em **Authentication → URL Configuration**, ponha o endereço do site em **Site URL** e
+   em **Redirect URLs**, junto com `http://localhost:5731` para testar na sua máquina.
 
-### 3. Apontar o app para o projeto
+O envio de e-mail usa o servidor de testes do Supabase, limitado a poucas mensagens por
+hora. Para uso intenso, configure um SMTP próprio em **Authentication → Emails**.
 
-Localmente, copie `.env.example` para `.env.local` e preencha. Na Vercel, as mesmas
-duas variáveis vão em **Settings → Environment Variables**:
+### O banco
 
-```
-VITE_SUPABASE_URL
-VITE_SUPABASE_ANON_KEY
-```
+O projeto **meu-caderno** (`xszjhhnuwcrwevsetjak`, região São Paulo) já está de pé, com
+a migração `supabase/migrations/0001_caderno.sql` aplicada: a tabela `cadernos`, o RLS
+deixando cada conta alcançar só a própria linha, e o realtime ligado.
 
-A anon key é pública por natureza, ela vai para o navegador de quem abre o app. Quem
-protege os dados são as políticas de RLS da migração. A `service_role` key não é usada
-em lugar nenhum deste projeto.
+A URL e a chave publicável estão em `src/sync.js`, versionadas de propósito: elas vão
+parar no navegador de quem abre o app de qualquer jeito, e quem protege as notas é o
+RLS, não o sigilo da chave. A `service_role`, essa sim secreta, não é usada em lugar
+nenhum deste projeto. Para apontar para outro projeto, defina `VITE_SUPABASE_URL` e
+`VITE_SUPABASE_ANON_KEY` — em `.env.local` na sua máquina, ou nas variáveis de ambiente
+da hospedagem; elas têm precedência sobre os valores do código.
 
-### Como a sincronização funciona
+### Como funciona por dentro
 
 O caderno inteiro é um documento JSON, no mesmo formato que já ficava no navegador, e
 cada pessoa tem uma linha na tabela. Ao entrar, o app busca o que está na nuvem; se a
@@ -152,17 +148,14 @@ depois de um segundo parado, para uma rajada de edições não virar uma rajada 
 requisições, e o outro aparelho recebe a mudança pelo realtime, sem recarregar.
 
 Uma ressalva: a gravação é do caderno inteiro, então editar nos dois aparelhos ao mesmo
-tempo e offline faz o último a conectar prevalecer. No uso normal, com os aparelhos
-online, o realtime mantém os dois iguais.
-
-O login só funciona com o app hospedado, porque o Google precisa de um endereço de
-retorno. Abrindo o `meu-caderno.html` direto do disco, o app continua no modo de sempre,
-salvando só naquele navegador.
+tempo e offline faz o último a conectar prevalecer. Com os dois online, o realtime
+mantém tudo igual.
 
 ## Onde ficam as notas
 
-Tudo fica no `localStorage` do navegador, na chave `caderno:v2`, em cada aparelho. Não
-há servidor nem conta, então o celular e o computador mostram cadernos diferentes.
+Sem entrar numa conta, tudo fica no `localStorage` do navegador, na chave `caderno:v2`,
+em cada aparelho — então o celular e o computador mostram cadernos diferentes. Entrando,
+o caderno passa a ser o mesmo nos dois.
 
 O app vem com notas de exemplo em 03/12/2026, 02/12/2026, 01/12/2026 e 30/11/2026,
 criadas uma única vez no primeiro acesso, para dar o que ver na migração das pendentes
@@ -174,6 +167,10 @@ O arquivo `meu-caderno.html`, na raiz do repositório, é o app inteiro num arqu
 CSS e JavaScript embutidos, nenhuma dependência externa. Baixe e abra no Chrome, no
 computador ou no celular. As notas ficam salvas no navegador daquele aparelho, e
 continuam lá quando você fecha e abre o arquivo de novo.
+
+Esse arquivo não tem conta nem sincronização: o build de arquivo único desliga a opção
+e o bundler descarta o SDK do Supabase inteiro, então ele continua sendo o app offline
+de sempre, em 28 kB e sem nenhuma chamada de rede.
 
 Ele é gerado por `npm run build:single`; para regerá-lo depois de mexer no código:
 

@@ -45,10 +45,17 @@ button:focus-visible,input:focus-visible,[contenteditable]:focus-visible{outline
 .empty{color:var(--faint);margin:12px 0}
 .foot{margin-top:28px}
 .link{border:0;background:none;color:var(--faint);font-size:13px;text-decoration:underline;padding:0}
-.conta{margin-left:auto;display:flex;align-items:center;gap:10px}
+.conta{position:relative;margin-left:auto;display:flex;align-items:center;gap:10px}
 .conta .estado{color:var(--faint);font-size:12px}
 .conta .estado.ruim{color:#c62f2f}
 @media (max-width:640px){.conta .estado{display:none}}
+.painel{position:absolute;right:0;top:calc(100% + 8px);z-index:30;width:min(260px,calc(100vw - 28px));display:flex;flex-direction:column;gap:8px;text-align:left;background:var(--sheet);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px #0000002e;padding:14px}
+.painel input{border:1px solid var(--line);background:var(--sheet);color:var(--ink);border-radius:6px;padding:8px 10px;font:inherit;font-size:15px}
+.painel .botao{border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:6px;padding:8px 10px;font:inherit;font-size:14px;font-weight:600}
+.painel .botao:disabled{opacity:.6}
+.painel .dica{color:var(--faint);font-size:12.5px;line-height:1.35}
+.painel .ou{color:var(--faint);font-size:12px;text-align:center}
+.painel .aviso{color:#c62f2f;font-size:12.5px;line-height:1.35}
 .ring{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;display:flex;flex-direction:column;gap:6px;padding:8px 14px 0}
 .ring div{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:#c62f2f;color:#fff;border-radius:8px;padding:10px 12px;font-size:15px}
 .ring span{flex:1 1 180px;font-weight:600}

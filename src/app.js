@@ -1,7 +1,7 @@
-import * as sync from './sync.js';
+import * as sync from "./sync.js";
 
-const KEY = 'caderno:v2',
-  COLORS = ['#7a3fb0', '#2b7cd3', '#1f9d6b', '#d9822b', '#c2416b'];
+const KEY = "caderno:v2",
+  COLORS = ["#7a3fb0", "#2b7cd3", "#1f9d6b", "#d9822b", "#c2416b"];
 let S = { secs: [], tasks: [] },
   cur = null,
   view = null,
@@ -12,19 +12,19 @@ let S = { secs: [], tasks: [] },
   renaming = false,
   monthMode = false,
   mon = null,
-  menu = 'tarefas',
+  menu = "tarefas",
   dmon = null,
-  newTime = '',
+  newTime = "",
   newAlarm = false,
-  newText = '',
+  newText = "",
   newFixed = false;
 const iso = (d) => {
-  const p = (n) => String(n).padStart(2, '0');
-  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  const p = (n) => String(n).padStart(2, "0");
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
 };
 const today = () => iso(new Date());
 const parse = (s) => {
-  const [y, m, d] = s.split('-').map(Number);
+  const [y, m, d] = s.split("-").map(Number);
   return new Date(y, m - 1, d);
 };
 const addDays = (s, n) => {
@@ -32,7 +32,8 @@ const addDays = (s, n) => {
   d.setDate(d.getDate() + n);
   return iso(d);
 };
-const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const uid = () =>
+  Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 function save() {
   try {
     localStorage.setItem(KEY, JSON.stringify(S));
@@ -44,11 +45,11 @@ function load() {
     const r = localStorage.getItem(KEY);
     if (r) S = JSON.parse(r);
     else {
-      const old = localStorage.getItem('caderno:v1');
+      const old = localStorage.getItem("caderno:v1");
       if (old) {
         const id = uid();
         S = {
-          secs: [{ id, name: 'Geral', c: COLORS[0] }],
+          secs: [{ id, name: "Geral", c: COLORS[0] }],
           tasks: JSON.parse(old).map((k) => ({ ...k, sec: id })),
         };
       }
@@ -57,66 +58,84 @@ function load() {
   if (!S.secs.length) {
     S = {
       secs: [
-        { id: 'pessoal', name: 'Pessoal', c: COLORS[0] },
-        { id: 'trabalho', name: 'Trabalho', c: COLORS[1] },
+        { id: "pessoal", name: "Pessoal", c: COLORS[0] },
+        { id: "trabalho", name: "Trabalho", c: COLORS[1] },
       ],
       tasks: S.tasks || [],
     };
   }
   try {
-    if (!localStorage.getItem('caderno:seed3')) {
+    if (!localStorage.getItem("caderno:seed3")) {
       const a = S.secs[0].id,
         b = (S.secs[1] || S.secs[0]).id,
-        d = '2026-12-03';
+        d = "2026-12-03";
       [
-        [a, 'Comprar pão e café', 0],
-        [a, 'Ligar para o dentista', 1],
-        [b, 'Enviar relatório da semana', 0],
-        [b, 'Revisar proposta do cliente', 0],
-        [b, 'Responder e-mails', 1],
-      ].forEach(([s, t, dn]) => S.tasks.push({ id: uid(), sec: s, text: t, done: !!dn, date: d, from: d }));
-      localStorage.setItem('caderno:seed3', '1');
+        [a, "Comprar pão e café", 0],
+        [a, "Ligar para o dentista", 1],
+        [b, "Enviar relatório da semana", 0],
+        [b, "Revisar proposta do cliente", 0],
+        [b, "Responder e-mails", 1],
+      ].forEach(([s, t, dn]) =>
+        S.tasks.push({
+          id: uid(),
+          sec: s,
+          text: t,
+          done: !!dn,
+          date: d,
+          from: d,
+        }),
+      );
+      localStorage.setItem("caderno:seed3", "1");
       save();
     }
   } catch (e) {}
   try {
-    if (!localStorage.getItem('caderno:seed4')) {
-      const d = '2026-12-03';
+    if (!localStorage.getItem("caderno:seed4")) {
+      const d = "2026-12-03";
       S.tasks.push({
         id: uid(),
         sec: S.secs[0].id,
-        text: 'Pagar a conta de internet',
+        text: "Pagar a conta de internet",
         done: false,
         date: d,
         from: d,
       });
-      localStorage.setItem('caderno:seed4', '1');
+      localStorage.setItem("caderno:seed4", "1");
       save();
     }
   } catch (e) {}
   try {
-    if (!localStorage.getItem('caderno:seed5')) {
+    if (!localStorage.getItem("caderno:seed5")) {
       const a = S.secs[0].id,
         b = (S.secs[1] || S.secs[0]).id;
       [
-        ['2026-12-02', a, 'Mercado: frutas e legumes'],
-        ['2026-12-02', b, 'Reunião de alinhamento'],
-        ['2026-12-01', a, 'Academia'],
-        ['2026-12-01', b, 'Fechar planilha de custos'],
-        ['2026-11-30', a, 'Pagar o aluguel'],
-        ['2026-11-30', b, 'Enviar fechamento do mês'],
-      ].forEach(([d, s, x]) => S.tasks.push({ id: uid(), sec: s, text: x, done: true, date: d, from: d }));
-      localStorage.setItem('caderno:seed5', '1');
+        ["2026-12-02", a, "Mercado: frutas e legumes"],
+        ["2026-12-02", b, "Reunião de alinhamento"],
+        ["2026-12-01", a, "Academia"],
+        ["2026-12-01", b, "Fechar planilha de custos"],
+        ["2026-11-30", a, "Pagar o aluguel"],
+        ["2026-11-30", b, "Enviar fechamento do mês"],
+      ].forEach(([d, s, x]) =>
+        S.tasks.push({
+          id: uid(),
+          sec: s,
+          text: x,
+          done: true,
+          date: d,
+          from: d,
+        }),
+      );
+      localStorage.setItem("caderno:seed5", "1");
       save();
     }
   } catch (e) {}
   try {
-    if (!localStorage.getItem('caderno:ren1')) {
+    if (!localStorage.getItem("caderno:ren1")) {
       S.secs.forEach((s) => {
-        if (s.id === 'pessoal') s.name = 'GE';
-        if (s.id === 'trabalho') s.name = 'JSL';
+        if (s.id === "pessoal") s.name = "GE";
+        if (s.id === "trabalho") s.name = "JSL";
       });
-      localStorage.setItem('caderno:ren1', '1');
+      localStorage.setItem("caderno:ren1", "1");
       save();
     }
   } catch (e) {}
@@ -140,12 +159,19 @@ function rollover() {
 const sec = () => S.secs.find((s) => s.id === cur);
 function label(s) {
   const t = today();
-  if (s === t) return ['Hoje', parse(s).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })];
+  if (s === t)
+    return [
+      "Hoje",
+      parse(s).toLocaleDateString("pt-BR", { day: "numeric", month: "short" }),
+    ];
   if (s === addDays(t, -1))
-    return ['Ontem', parse(s).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })];
+    return [
+      "Ontem",
+      parse(s).toLocaleDateString("pt-BR", { day: "numeric", month: "short" }),
+    ];
   return [
-    parse(s).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' }),
-    parse(s).toLocaleDateString('pt-BR', { weekday: 'short' }),
+    parse(s).toLocaleDateString("pt-BR", { day: "numeric", month: "short" }),
+    parse(s).toLocaleDateString("pt-BR", { weekday: "short" }),
   ];
 }
 function el(tag, cls, txt) {
@@ -157,25 +183,25 @@ function el(tag, cls, txt) {
 function render() {
   renderRing();
   renderMenu();
-  if (menu === 'dash') {
+  if (menu === "dash") {
     renderDash();
     return;
   }
   const s = sec(),
     t = today();
-  document.documentElement.style.setProperty('--c', s.c);
+  document.documentElement.style.setProperty("--c", s.c);
   // abas
-  const tabs = document.getElementById('tabs');
-  tabs.innerHTML = '';
+  const tabs = document.getElementById("tabs");
+  tabs.innerHTML = "";
   S.secs.forEach((x) => {
-    const b = el('button', 'tab' + (x.id === cur ? ' on' : ''), x.name);
-    b.style.setProperty('--c', x.c);
+    const b = el("button", "tab" + (x.id === cur ? " on" : ""), x.name);
+    b.style.setProperty("--c", x.c);
     if (renaming && x.id === cur) {
-      const i = el('input');
-      i.className = 'rn';
+      const i = el("input");
+      i.className = "rn";
       i.value = x.name;
       i.maxLength = 24;
-      i.setAttribute('aria-label', 'Renomear seção');
+      i.setAttribute("aria-label", "Renomear seção");
       const ok = () => {
         const n = i.value.trim();
         if (n) x.name = n;
@@ -184,8 +210,8 @@ function render() {
         render();
       };
       i.onkeydown = (e) => {
-        if (e.key === 'Enter') ok();
-        if (e.key === 'Escape') {
+        if (e.key === "Enter") ok();
+        if (e.key === "Escape") {
           renaming = false;
           render();
         }
@@ -211,12 +237,12 @@ function render() {
       render();
     };
     const hx = x.id === cur && S.secs.length > 1;
-    if (hx) b.classList.add('hasx');
+    if (hx) b.classList.add("hasx");
     tabs.appendChild(b);
     if (hx) {
-      const xb = el('button', 'tab x', '×');
-      xb.style.setProperty('--c', x.c);
-      xb.setAttribute('aria-label', 'Excluir seção ' + x.name);
+      const xb = el("button", "tab x", "×");
+      xb.style.setProperty("--c", x.c);
+      xb.setAttribute("aria-label", "Excluir seção " + x.name);
       xb.onclick = () => {
         confirmDel = true;
         monthMode = false;
@@ -226,9 +252,9 @@ function render() {
     }
   });
   if (adding) {
-    const f = el('div', 'newsec');
-    const i = el('input');
-    i.placeholder = 'Nome da seção';
+    const f = el("div", "newsec");
+    const i = el("input");
+    i.placeholder = "Nome da seção";
     i.maxLength = 24;
     const ok = () => {
       const n = i.value.trim();
@@ -243,40 +269,51 @@ function render() {
       render();
     };
     i.onkeydown = (e) => {
-      if (e.key === 'Enter') ok();
-      if (e.key === 'Escape') {
+      if (e.key === "Enter") ok();
+      if (e.key === "Escape") {
         adding = false;
         render();
       }
     };
-    const b = el('button', 'tab plus', '✓');
-    b.setAttribute('aria-label', 'Criar seção');
+    const b = el("button", "tab plus", "✓");
+    b.setAttribute("aria-label", "Criar seção");
     b.onclick = ok;
     f.append(i, b);
     tabs.appendChild(f);
     setTimeout(() => i.focus(), 0);
   } else {
-    const p = el('button', 'tab plus', '+');
-    p.setAttribute('aria-label', 'Nova seção');
+    const p = el("button", "tab plus", "+");
+    p.setAttribute("aria-label", "Nova seção");
     p.onclick = () => {
       adding = true;
       render();
     };
     tabs.appendChild(p);
   }
-  document.getElementById('body').style.setProperty('--c', s.c);
+  document.getElementById("body").style.setProperty("--c", s.c);
   // páginas
   const mine = S.tasks.filter((k) => k.sec === cur);
   const dates = [
-    ...new Set([t, ...mine.flatMap(spanDays), ...S.fixed.filter((f) => f.sec === cur).flatMap(fxDays)]),
+    ...new Set([
+      t,
+      ...mine.flatMap(spanDays),
+      ...S.fixed.filter((f) => f.sec === cur).flatMap(fxDays),
+    ]),
   ]
     .sort()
     .reverse();
-  const pg = document.getElementById('pages');
-  pg.innerHTML = '';
-  const mb = el('button', 'pg' + (monthMode ? ' on' : ''), '📅 Mês inteiro');
+  const pg = document.getElementById("pages");
+  pg.innerHTML = "";
+  const mb = el("button", "pg" + (monthMode ? " on" : ""), "📅 Mês inteiro");
   mb.appendChild(
-    el('small', '', parse(view).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })),
+    el(
+      "small",
+      "",
+      parse(view).toLocaleDateString("pt-BR", {
+        month: "long",
+        year: "numeric",
+      }),
+    ),
   );
   mb.onclick = () => {
     monthMode = true;
@@ -288,19 +325,23 @@ function render() {
     const [a, b] = label(d);
     const n =
         mine.filter((k) => k.date === d && !k.done).length +
-        (d === t ? S.fixed.filter((f) => f.sec === cur && fxActive(f, d) && !fxDone(f, d)).length : 0),
+        (d === t
+          ? S.fixed.filter(
+              (f) => f.sec === cur && fxActive(f, d) && !fxDone(f, d),
+            ).length
+          : 0),
       g = mine.filter((k) => k.date > d && onPage(k, d)).length;
-    const bt = el('button', 'pg' + (d === view && !monthMode ? ' on' : ''), a);
+    const bt = el("button", "pg" + (d === view && !monthMode ? " on" : ""), a);
     bt.appendChild(
       el(
-        'small',
-        '',
+        "small",
+        "",
         b +
           (n
-            ? ' · ' + n + ' pendente' + (n > 1 ? 's' : '')
+            ? " · " + n + " pendente" + (n > 1 ? "s" : "")
             : g
-              ? ' · ' + g + ' migrada' + (g > 1 ? 's' : '')
-              : ''),
+              ? " · " + g + " migrada" + (g > 1 ? "s" : "")
+              : ""),
       ),
     );
     bt.onclick = () => {
@@ -311,14 +352,18 @@ function render() {
     pg.appendChild(bt);
   });
   // canvas
-  const c = document.getElementById('canvas');
-  c.innerHTML = '';
+  const c = document.getElementById("canvas");
+  c.innerHTML = "";
   if (monthMode) {
     renderMonth(c, mine, t);
     return;
   }
-  const full = parse(view).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
-  c.appendChild(el('h2', '', full.charAt(0).toUpperCase() + full.slice(1)));
+  const full = parse(view).toLocaleDateString("pt-BR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
+  c.appendChild(el("h2", "", full.charAt(0).toUpperCase() + full.slice(1)));
   const items = mine.filter((k) => onPage(k, view)),
     isDone = (k) => k.done && k.date === view,
     open = items
@@ -326,7 +371,7 @@ function render() {
       .sort(
         (a, b) =>
           (fromOf(a) < view ? 0 : 1) - (fromOf(b) < view ? 0 : 1) ||
-          (a.time || '99:99').localeCompare(b.time || '99:99'),
+          (a.time || "99:99").localeCompare(b.time || "99:99"),
       ),
     done = items.filter(isDone),
     mg = open.filter((k) => k.date > view).length,
@@ -337,41 +382,44 @@ function render() {
     dd = done.length + fd;
   c.appendChild(
     el(
-      'p',
-      'meta',
+      "p",
+      "meta",
       s.name +
-        ' · ' +
+        " · " +
         po +
-        ' pendente' +
-        (po === 1 ? '' : 's') +
-        (mg ? ' · ' + mg + ' migrada' + (mg === 1 ? '' : 's') : '') +
-        ' · ' +
+        " pendente" +
+        (po === 1 ? "" : "s") +
+        (mg ? " · " + mg + " migrada" + (mg === 1 ? "" : "s") : "") +
+        " · " +
         dd +
-        ' concluída' +
-        (dd === 1 ? '' : 's'),
+        " concluída" +
+        (dd === 1 ? "" : "s"),
     ),
   );
   const isT = view === t,
-    box = el('div', 'notes');
+    box = el("div", "notes");
   fxs.forEach((f) => {
     const dn = fxDone(f, view);
     f.done = dn;
     f.date = view;
-    const r = el('div', 'row fix' + (dn ? ' done' : ''));
-    const ck = el('button', 'chk', dn ? '✓' : '');
-    ck.setAttribute('aria-label', dn ? 'Desmarcar tarefa fixa' : 'Concluir tarefa fixa');
+    const r = el("div", "row fix" + (dn ? " done" : ""));
+    const ck = el("button", "chk", dn ? "✓" : "");
+    ck.setAttribute(
+      "aria-label",
+      dn ? "Desmarcar tarefa fixa" : "Concluir tarefa fixa",
+    );
     if (isT)
       ck.onclick = () => {
         fxSet(f, view, !dn);
         render();
       };
     else ck.disabled = true;
-    const tx = el('span', 'txt', f.text);
+    const tx = el("span", "txt", f.text);
     if (isT) {
-      tx.contentEditable = 'true';
+      tx.contentEditable = "true";
       tx.spellcheck = false;
       tx.onkeydown = (e) => {
-        if (e.key === 'Enter') {
+        if (e.key === "Enter") {
           e.preventDefault();
           tx.blur();
         }
@@ -385,10 +433,10 @@ function render() {
     }
     r.append(ck, tx);
     if (isT || f.time) r.appendChild(timeCtl(f, isT));
-    r.appendChild(el('span', 'from', '📌 fixa'));
+    r.appendChild(el("span", "from", "📌 fixa"));
     if (isT) {
-      const d = el('button', 'del', '×');
-      d.setAttribute('aria-label', 'Remover tarefa fixa');
+      const d = el("button", "del", "×");
+      d.setAttribute("aria-label", "Remover tarefa fixa");
       d.onclick = () => {
         if (f.since >= t) S.fixed = S.fixed.filter((x) => x !== f);
         else f.end = t;
@@ -402,9 +450,9 @@ function render() {
   [...open, ...done].forEach((k) => {
     const mig = k.date > view,
       dn = k.done && !mig;
-    const r = el('div', 'row' + (dn ? ' done' : ''));
-    const ck = el('button', 'chk', dn ? '✓' : '');
-    ck.setAttribute('aria-label', dn ? 'Desmarcar nota' : 'Concluir nota');
+    const r = el("div", "row" + (dn ? " done" : ""));
+    const ck = el("button", "chk", dn ? "✓" : "");
+    ck.setAttribute("aria-label", dn ? "Desmarcar nota" : "Concluir nota");
     if (isT)
       ck.onclick = () => {
         k.done = !k.done;
@@ -412,12 +460,12 @@ function render() {
         render();
       };
     else ck.disabled = true;
-    const tx = el('span', 'txt', k.text);
+    const tx = el("span", "txt", k.text);
     if (isT) {
-      tx.contentEditable = 'true';
+      tx.contentEditable = "true";
       tx.spellcheck = false;
       tx.onkeydown = (e) => {
-        if (e.key === 'Enter') {
+        if (e.key === "Enter") {
           e.preventDefault();
           tx.blur();
         }
@@ -434,13 +482,13 @@ function render() {
     r.append(ck, tx);
     if (isT || k.time) r.appendChild(timeCtl(k, isT));
     if (!dn && k.from && k.from < view) {
-      const [, m, d] = k.from.split('-');
-      r.appendChild(el('span', 'from', 'de ' + d + '/' + m));
+      const [, m, d] = k.from.split("-");
+      r.appendChild(el("span", "from", "de " + d + "/" + m));
     }
-    if (mig) r.appendChild(el('span', 'from', '→ dia seguinte'));
+    if (mig) r.appendChild(el("span", "from", "→ dia seguinte"));
     if (isT) {
-      const d = el('button', 'del', '×');
-      d.setAttribute('aria-label', 'Apagar nota');
+      const d = el("button", "del", "×");
+      d.setAttribute("aria-label", "Apagar nota");
       d.onclick = () => {
         S.tasks = S.tasks.filter((x) => x !== k);
         save();
@@ -450,16 +498,17 @@ function render() {
     }
     box.appendChild(r);
   });
-  if (!items.length && !fxs.length && !isT) box.appendChild(el('p', 'empty', 'Nenhuma nota nesta página.'));
+  if (!items.length && !fxs.length && !isT)
+    box.appendChild(el("p", "empty", "Nenhuma nota nesta página."));
   if (isT) {
-    const a = el('div', 'addrow');
-    a.appendChild(el('span', 'dot'));
-    const i = el('input');
+    const a = el("div", "addrow");
+    a.appendChild(el("span", "dot"));
+    const i = el("input");
     i.placeholder = newFixed
-      ? 'Tarefa fixa (repete todo dia)…'
+      ? "Tarefa fixa (repete todo dia)…"
       : items.length
-        ? 'Adicionar nota…'
-        : 'Clique aqui e comece a escrever…';
+        ? "Adicionar nota…"
+        : "Clique aqui e comece a escrever…";
     i.maxLength = 300;
     i.value = newText;
     i.oninput = () => {
@@ -468,15 +517,22 @@ function render() {
     const add = () => {
       const v = i.value.trim();
       if (!v) return;
-      const nk = { id: uid(), sec: cur, text: v, done: false, date: t, from: t };
+      const nk = {
+        id: uid(),
+        sec: cur,
+        text: v,
+        done: false,
+        date: t,
+        from: t,
+      };
       if (newTime) {
         nk.time = newTime;
         nk.alarm = newAlarm;
         if (newAlarm && newTime <= nowHM()) nk.fired = t;
       }
-      newTime = '';
+      newTime = "";
       newAlarm = false;
-      newText = '';
+      newText = "";
       if (newFixed) {
         const fx = { id: nk.id, sec: cur, text: v, since: t };
         if (nk.time) {
@@ -489,10 +545,10 @@ function render() {
       newFixed = false;
       save();
       render();
-      document.querySelector('.addrow input').focus();
+      document.querySelector(".addrow input").focus();
     };
     i.onkeydown = (e) => {
-      if (e.key === 'Enter') add();
+      if (e.key === "Enter") add();
     };
     a.appendChild(i);
     a.appendChild(newCtl());
@@ -501,24 +557,24 @@ function render() {
   c.appendChild(box);
   if (confirmDel && S.secs.length > 1) {
     const n = mine.length,
-      bar = el('div', 'confirm');
+      bar = el("div", "confirm");
     bar.appendChild(
       el(
-        'span',
-        '',
+        "span",
+        "",
         'Excluir a seção "' +
           s.name +
           '"' +
-          (n ? ' e ' + n + ' nota' + (n > 1 ? 's' : '') : '') +
-          '? Não dá para desfazer.',
+          (n ? " e " + n + " nota" + (n > 1 ? "s" : "") : "") +
+          "? Não dá para desfazer.",
       ),
     );
-    const no = el('button', '', 'Cancelar');
+    const no = el("button", "", "Cancelar");
     no.onclick = () => {
       confirmDel = false;
       render();
     };
-    const yes = el('button', 'danger', 'Excluir');
+    const yes = el("button", "danger", "Excluir");
     yes.onclick = () => {
       S.tasks = S.tasks.filter((k) => k.sec !== cur);
       S.secs = S.secs.filter((x) => x.id !== cur);
@@ -534,8 +590,8 @@ function render() {
 }
 const nowHM = () => {
   const d = new Date(),
-    p = (n) => String(n).padStart(2, '0');
-  return p(d.getHours()) + ':' + p(d.getMinutes());
+    p = (n) => String(n).padStart(2, "0");
+  return p(d.getHours()) + ":" + p(d.getMinutes());
 };
 let ac = null;
 function wake() {
@@ -544,7 +600,7 @@ function wake() {
     if (ac.resume) ac.resume();
   } catch (e) {}
 }
-document.addEventListener('pointerdown', wake, { once: true });
+document.addEventListener("pointerdown", wake, { once: true });
 function beep() {
   try {
     wake();
@@ -552,7 +608,7 @@ function beep() {
       const os = ac.createOscillator(),
         g = ac.createGain(),
         n = ac.currentTime + o;
-      os.type = 'square';
+      os.type = "square";
       os.frequency.value = 880;
       g.gain.setValueAtTime(0.0001, n);
       g.gain.exponentialRampToValueAtTime(0.35, n + 0.02);
@@ -569,7 +625,8 @@ function beep() {
 }
 function askNotif() {
   try {
-    if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+    if ("Notification" in window && Notification.permission === "default")
+      Notification.requestPermission();
   } catch (e) {}
 }
 function setTime(k, v) {
@@ -589,19 +646,19 @@ function setAlarm(k, on) {
   save();
 }
 function mkBell(on, fn) {
-  const b = el('button', 'bell' + (on ? ' on' : ''), on ? '🔔' : '🔕');
-  b.setAttribute('aria-label', on ? 'Desativar alarme' : 'Ativar alarme');
-  b.title = on ? 'Alarme ligado' : 'Alarme desligado';
+  const b = el("button", "bell" + (on ? " on" : ""), on ? "🔔" : "🔕");
+  b.setAttribute("aria-label", on ? "Desativar alarme" : "Ativar alarme");
+  b.title = on ? "Alarme ligado" : "Alarme desligado";
   b.onclick = fn;
   return b;
 }
 function timeCtl(k, isT) {
-  const w = el('span', 'tm');
+  const w = el("span", "tm");
   if (editT === k.id && isT) {
-    const i = el('input');
-    i.type = 'time';
-    i.value = k.time || '';
-    i.setAttribute('aria-label', 'Horário de término');
+    const i = el("input");
+    i.type = "time";
+    i.value = k.time || "";
+    i.setAttribute("aria-label", "Horário de término");
     i.onchange = () => {
       setTime(k, i.value);
     };
@@ -620,8 +677,8 @@ function timeCtl(k, isT) {
   }
   if (k.time) {
     const late = !k.done && k.date === today() && k.time < nowHM();
-    const c = el('button', 'chip' + (late ? ' late' : ''), '⏰ ' + k.time);
-    c.setAttribute('aria-label', 'Horário de término ' + k.time);
+    const c = el("button", "chip" + (late ? " late" : ""), "⏰ " + k.time);
+    c.setAttribute("aria-label", "Horário de término " + k.time);
     if (isT)
       c.onclick = () => {
         editT = k.id;
@@ -637,8 +694,8 @@ function timeCtl(k, isT) {
         }),
       );
   } else if (isT) {
-    const c = el('button', '', '⏰');
-    c.setAttribute('aria-label', 'Definir horário de término');
+    const c = el("button", "", "⏰");
+    c.setAttribute("aria-label", "Definir horário de término");
     c.onclick = () => {
       editT = k.id;
       render();
@@ -648,19 +705,19 @@ function timeCtl(k, isT) {
   return w;
 }
 function newCtl() {
-  const w = el('span', 'tm');
-  const p = el('button', 'pin' + (newFixed ? ' on' : ''), '📌');
-  p.setAttribute('aria-label', 'Tarefa fixa (repete todo dia)');
-  p.title = 'Tarefa fixa (repete todo dia)';
+  const w = el("span", "tm");
+  const p = el("button", "pin" + (newFixed ? " on" : ""), "📌");
+  p.setAttribute("aria-label", "Tarefa fixa (repete todo dia)");
+  p.title = "Tarefa fixa (repete todo dia)";
   p.onclick = () => {
     newFixed = !newFixed;
     render();
   };
   w.appendChild(p);
-  const i = el('input');
-  i.type = 'time';
+  const i = el("input");
+  i.type = "time";
   i.value = newTime;
-  i.setAttribute('aria-label', 'Horário de término');
+  i.setAttribute("aria-label", "Horário de término");
   i.onchange = () => {
     newTime = i.value;
     render();
@@ -717,7 +774,7 @@ function fxStats(sid, mn) {
   S.fixed.forEach((f) => {
     if (f.sec !== sid) return;
     for (let d = 1; d <= 31; d++) {
-      const ds = mn + '-' + String(d).padStart(2, '0');
+      const ds = mn + "-" + String(d).padStart(2, "0");
       if (ds > t) break;
       if (parse(ds).getMonth() !== Number(mn.slice(5)) - 1) break;
       if (fxActive(f, ds)) {
@@ -729,26 +786,29 @@ function fxStats(sid, mn) {
   return { add, done };
 }
 function renderMonth(c, mine, t) {
-  const [y, m] = mon.split('-').map(Number),
+  const [y, m] = mon.split("-").map(Number),
     first = new Date(y, m - 1, 1),
     days = new Date(y, m, 0).getDate(),
     off = first.getDay();
-  const head = el('div', 'mh');
-  const pv = el('button', '', '‹');
-  pv.setAttribute('aria-label', 'Mês anterior');
+  const head = el("div", "mh");
+  const pv = el("button", "", "‹");
+  pv.setAttribute("aria-label", "Mês anterior");
   pv.onclick = () => {
     mon = iso(new Date(y, m - 2, 1)).slice(0, 7);
     render();
   };
-  const nx = el('button', '', '›');
-  nx.setAttribute('aria-label', 'Próximo mês');
+  const nx = el("button", "", "›");
+  nx.setAttribute("aria-label", "Próximo mês");
   nx.disabled = mon >= t.slice(0, 7);
   nx.onclick = () => {
     mon = iso(new Date(y, m, 1)).slice(0, 7);
     render();
   };
-  const nm = first.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
-  head.append(pv, el('h2', '', nm.charAt(0).toUpperCase() + nm.slice(1)), nx);
+  const nm = first.toLocaleDateString("pt-BR", {
+    month: "long",
+    year: "numeric",
+  });
+  head.append(pv, el("h2", "", nm.charAt(0).toUpperCase() + nm.slice(1)), nx);
   c.appendChild(head);
   let op = 0,
     dn = 0;
@@ -759,43 +819,58 @@ function renderMonth(c, mine, t) {
   });
   c.appendChild(
     el(
-      'p',
-      'meta',
+      "p",
+      "meta",
       sec().name +
-        ' · ' +
+        " · " +
         op +
-        ' pendente' +
-        (op === 1 ? '' : 's') +
-        ' · ' +
+        " pendente" +
+        (op === 1 ? "" : "s") +
+        " · " +
         dn +
-        ' concluída' +
-        (dn === 1 ? '' : 's'),
+        " concluída" +
+        (dn === 1 ? "" : "s"),
     ),
   );
-  const g = el('div', 'cal');
-  ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].forEach((w) => g.appendChild(el('span', 'wd', w)));
-  for (let i = 0; i < off; i++) g.appendChild(el('span'));
+  const g = el("div", "cal");
+  ["D", "S", "T", "Q", "Q", "S", "S"].forEach((w) =>
+    g.appendChild(el("span", "wd", w)),
+  );
+  for (let i = 0; i < off; i++) g.appendChild(el("span"));
   for (let d = 1; d <= days; d++) {
-    const ds = mon + '-' + String(d).padStart(2, '0'),
+    const ds = mon + "-" + String(d).padStart(2, "0"),
       its = mine.filter((k) => onPage(k, ds)),
       f = its.filter((k) => k.done && k.date === ds).length,
       mg = its.filter((k) => k.date > ds).length,
       o = its.length - f - mg;
-    const b = el('button', 'day' + (ds === t ? ' today' : '') + (ds === view ? ' sel' : ''));
-    b.appendChild(el('b', '', String(d)));
-    const fxd = S.fixed.filter((x) => x.sec === cur && fxActive(x, ds) && fxDone(x, ds)).length;
+    const b = el(
+      "button",
+      "day" + (ds === t ? " today" : "") + (ds === view ? " sel" : ""),
+    );
+    b.appendChild(el("b", "", String(d)));
+    const fxd = S.fixed.filter(
+      (x) => x.sec === cur && fxActive(x, ds) && fxDone(x, ds),
+    ).length;
     if (its.length || fxd)
       b.appendChild(
         el(
-          'small',
-          '',
-          [o ? o + ' ●' : '', mg ? mg + ' →' : '', f + fxd ? f + fxd + ' ✓' : ''].filter(Boolean).join(' '),
+          "small",
+          "",
+          [
+            o ? o + " ●" : "",
+            mg ? mg + " →" : "",
+            f + fxd ? f + fxd + " ✓" : "",
+          ]
+            .filter(Boolean)
+            .join(" "),
         ),
       );
     b.disabled = ds > t;
     b.setAttribute(
-      'aria-label',
-      'Dia ' + d + (its.length ? ', ' + o + ' pendentes, ' + f + ' concluídas' : ''),
+      "aria-label",
+      "Dia " +
+        d +
+        (its.length ? ", " + o + " pendentes, " + f + " concluídas" : ""),
     );
     b.onclick = () => {
       view = ds;
@@ -806,21 +881,25 @@ function renderMonth(c, mine, t) {
   }
   c.appendChild(g);
   c.appendChild(
-    el('p', 'empty', '● pendentes · → migradas · ✓ concluídas. Toque em um dia para abrir a página.'),
+    el(
+      "p",
+      "empty",
+      "● pendentes · → migradas · ✓ concluídas. Toque em um dia para abrir a página.",
+    ),
   );
 }
 function renderMenu() {
-  const m = document.getElementById('menu');
-  m.innerHTML = '';
+  const m = document.getElementById("menu");
+  m.innerHTML = "";
   [
-    ['tarefas', 'Tarefas'],
-    ['dash', 'Dash'],
+    ["tarefas", "Tarefas"],
+    ["dash", "Dash"],
   ].forEach(([id, n]) => {
-    const b = el('button', 'mi' + (menu === id ? ' on' : ''), n);
+    const b = el("button", "mi" + (menu === id ? " on" : ""), n);
     b.onclick = () => {
       if (menu === id) return;
       menu = id;
-      if (id === 'dash') dmon = dmon || today().slice(0, 7);
+      if (id === "dash") dmon = dmon || today().slice(0, 7);
       confirmDel = false;
       adding = false;
       renaming = false;
@@ -828,33 +907,36 @@ function renderMenu() {
     };
     m.appendChild(b);
   });
-  const d = menu === 'dash' ? 'none' : '';
-  document.getElementById('tabs').style.display = d;
-  document.getElementById('pages').style.display = d;
+  const d = menu === "dash" ? "none" : "";
+  document.getElementById("tabs").style.display = d;
+  document.getElementById("pages").style.display = d;
 }
 function renderDash() {
   const t = today(),
-    c = document.getElementById('canvas');
-  c.innerHTML = '';
-  document.getElementById('body').style.setProperty('--c', '#7a3fb0');
-  const [y, m] = dmon.split('-').map(Number),
+    c = document.getElementById("canvas");
+  c.innerHTML = "";
+  document.getElementById("body").style.setProperty("--c", "#7a3fb0");
+  const [y, m] = dmon.split("-").map(Number),
     first = new Date(y, m - 1, 1);
-  const head = el('div', 'mh');
-  const pv = el('button', '', '‹');
-  pv.setAttribute('aria-label', 'Mês anterior');
+  const head = el("div", "mh");
+  const pv = el("button", "", "‹");
+  pv.setAttribute("aria-label", "Mês anterior");
   pv.onclick = () => {
     dmon = iso(new Date(y, m - 2, 1)).slice(0, 7);
     render();
   };
-  const nx = el('button', '', '›');
-  nx.setAttribute('aria-label', 'Próximo mês');
+  const nx = el("button", "", "›");
+  nx.setAttribute("aria-label", "Próximo mês");
   nx.disabled = dmon >= t.slice(0, 7);
   nx.onclick = () => {
     dmon = iso(new Date(y, m, 1)).slice(0, 7);
     render();
   };
-  const nm = first.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
-  head.append(pv, el('h2', '', nm.charAt(0).toUpperCase() + nm.slice(1)), nx);
+  const nm = first.toLocaleDateString("pt-BR", {
+    month: "long",
+    year: "numeric",
+  });
+  head.append(pv, el("h2", "", nm.charAt(0).toUpperCase() + nm.slice(1)), nx);
   c.appendChild(head);
   const st = S.secs.map((s) => {
     const mine = S.tasks.filter((k) => k.sec === s.id),
@@ -863,7 +945,8 @@ function renderDash() {
     return {
       s,
       add: inM.length + fi.add,
-      done: mine.filter((k) => k.done && k.date.startsWith(dmon)).length + fi.done,
+      done:
+        mine.filter((k) => k.done && k.date.startsWith(dmon)).length + fi.done,
       pend: inM.filter((k) => !k.done).length,
     };
   });
@@ -871,55 +954,58 @@ function renderDash() {
     D = st.reduce((a, x) => a + x.done, 0),
     P = st.reduce((a, x) => a + x.pend, 0),
     mx = Math.max(1, ...st.flatMap((x) => [x.add, x.done]));
-  const kp = el('div', 'kpis');
+  const kp = el("div", "kpis");
   [
-    [A, 'Adicionados'],
-    [D, 'Concluídos'],
-    [P, 'Ainda pendentes'],
+    [A, "Adicionados"],
+    [D, "Concluídos"],
+    [P, "Ainda pendentes"],
   ].forEach(([v, l]) => {
-    const d = el('div', 'kpi');
-    d.appendChild(el('b', '', String(v)));
-    d.appendChild(el('small', '', l));
+    const d = el("div", "kpi");
+    d.appendChild(el("b", "", String(v)));
+    d.appendChild(el("small", "", l));
     kp.appendChild(d);
   });
   c.appendChild(kp);
   const bar = (l, v, cl) => {
-    const b = el('div', 'bar');
-    b.appendChild(el('span', '', l));
-    const tr = el('span', 'trk'),
-      i = el('i', cl);
-    i.style.width = (v / mx) * 100 + '%';
+    const b = el("div", "bar");
+    b.appendChild(el("span", "", l));
+    const tr = el("span", "trk"),
+      i = el("i", cl);
+    i.style.width = (v / mx) * 100 + "%";
     tr.appendChild(i);
-    b.append(tr, el('span', 'v', String(v)));
+    b.append(tr, el("span", "v", String(v)));
     return b;
   };
   st.forEach((x) => {
-    const r = el('div', 'srow');
-    r.style.setProperty('--c', x.s.c);
-    const h = el('h3', '', x.s.name);
-    h.appendChild(el('span', '', x.pend + ' pendente' + (x.pend === 1 ? '' : 's')));
-    r.append(h, bar('Adicionados', x.add, 'd'), bar('Concluídos', x.done, ''));
+    const r = el("div", "srow");
+    r.style.setProperty("--c", x.s.c);
+    const h = el("h3", "", x.s.name);
+    h.appendChild(
+      el("span", "", x.pend + " pendente" + (x.pend === 1 ? "" : "s")),
+    );
+    r.append(h, bar("Adicionados", x.add, "d"), bar("Concluídos", x.done, ""));
     c.appendChild(r);
   });
   c.appendChild(
     el(
-      'p',
-      'empty',
-      'Adicionados: notas criadas no mês. Concluídos: notas finalizadas no mês. Cada tarefa fixa conta 1 por dia.',
+      "p",
+      "empty",
+      "Adicionados: notas criadas no mês. Concluídos: notas finalizadas no mês. Cada tarefa fixa conta 1 por dia.",
     ),
   );
 }
 function renderRing() {
-  const r = document.getElementById('ring');
-  r.innerHTML = '';
-  r.className = ringing.length ? 'ring' : '';
+  const r = document.getElementById("ring");
+  r.innerHTML = "";
+  r.className = ringing.length ? "ring" : "";
   ringLoop();
   ringing.forEach((id) => {
-    const k = S.tasks.find((x) => x.id === id) || S.fixed.find((x) => x.id === id);
+    const k =
+      S.tasks.find((x) => x.id === id) || S.fixed.find((x) => x.id === id);
     if (!k) return;
-    const d = el('div');
-    d.appendChild(el('span', '', '⏰ ' + k.time + ' · ' + k.text));
-    const ok = el('button', '', 'Concluir');
+    const d = el("div");
+    d.appendChild(el("span", "", "⏰ " + k.time + " · " + k.text));
+    const ok = el("button", "", "Concluir");
     ok.onclick = () => {
       if (S.fixed.includes(k)) fxSet(k, today(), true);
       else k.done = true;
@@ -927,7 +1013,7 @@ function renderRing() {
       save();
       render();
     };
-    const no = el('button', '', 'Dispensar');
+    const no = el("button", "", "Dispensar");
     no.onclick = () => {
       ringing = ringing.filter((x) => x !== id);
       render();
@@ -945,23 +1031,25 @@ function ringLoop() {
     let on = false;
     blink = setInterval(() => {
       on = !on;
-      document.title = on ? '⏰ ALARME!' : 'Meu caderno';
+      document.title = on ? "⏰ ALARME!" : "Meu caderno";
     }, 700);
   } else if (!ringing.length && ringTimer) {
     clearInterval(ringTimer);
     clearInterval(blink);
     ringTimer = blink = null;
-    document.title = 'Meu caderno';
+    document.title = "Meu caderno";
   }
 }
 async function keepAwake() {
   try {
     const need =
       S.tasks.some((k) => k.alarm && k.time && !k.done && k.date === today()) ||
-      S.fixed.some((f) => f.alarm && f.time && fxActive(f, today()) && !fxDone(f, today()));
+      S.fixed.some(
+        (f) => f.alarm && f.time && fxActive(f, today()) && !fxDone(f, today()),
+      );
     if (need && !wl && navigator.wakeLock && !document.hidden) {
-      wl = await navigator.wakeLock.request('screen');
-      wl.addEventListener('release', () => {
+      wl = await navigator.wakeLock.request("screen");
+      wl.addEventListener("release", () => {
         wl = null;
       });
     } else if (!need && wl) {
@@ -978,24 +1066,38 @@ function checkAlarms() {
     n = nowHM();
   let hit = false;
   S.tasks.forEach((k) => {
-    if (k.alarm && k.time && !k.done && k.date === t && k.time <= n && k.fired !== t) {
+    if (
+      k.alarm &&
+      k.time &&
+      !k.done &&
+      k.date === t &&
+      k.time <= n &&
+      k.fired !== t
+    ) {
       k.fired = t;
       if (!ringing.includes(k.id)) ringing.push(k.id);
       hit = true;
       try {
-        if ('Notification' in window && Notification.permission === 'granted')
-          new Notification('⏰ ' + k.time, { body: k.text });
+        if ("Notification" in window && Notification.permission === "granted")
+          new Notification("⏰ " + k.time, { body: k.text });
       } catch (e) {}
     }
   });
   S.fixed.forEach((f) => {
-    if (f.alarm && f.time && fxActive(f, t) && !fxDone(f, t) && f.time <= n && f.fired !== t) {
+    if (
+      f.alarm &&
+      f.time &&
+      fxActive(f, t) &&
+      !fxDone(f, t) &&
+      f.time <= n &&
+      f.fired !== t
+    ) {
       f.fired = t;
       if (!ringing.includes(f.id)) ringing.push(f.id);
       hit = true;
       try {
-        if ('Notification' in window && Notification.permission === 'granted')
-          new Notification('⏰ ' + f.time, { body: f.text });
+        if ("Notification" in window && Notification.permission === "granted")
+          new Notification("⏰ " + f.time, { body: f.text });
       } catch (e) {}
     }
   });
@@ -1006,7 +1108,7 @@ function checkAlarms() {
   }
 }
 let last = today();
-document.getElementById('test').onclick = () => {
+document.getElementById("test").onclick = () => {
   askNotif();
   beep();
 };
@@ -1017,31 +1119,166 @@ checkAlarms();
 // --- conta e sincronizacao entre aparelhos ---
 
 const RECADO = {
-  deslogado: 'Notas salvas só neste aparelho',
-  lendo: 'Buscando o caderno…',
-  gravando: 'Salvando…',
-  guardado: 'Tudo salvo',
-  erro: 'Sem conexão. As notas ficam no aparelho',
+  deslogado: "Notas salvas só neste aparelho",
+  lendo: "Buscando o caderno…",
+  gravando: "Salvando…",
+  guardado: "Tudo salvo",
+  erro: "Sem conexão. As notas ficam no aparelho",
 };
 
+// Estado do painel de entrada: fechado, pedindo o email, ou esperando o codigo.
+let painel = null,
+  painelEmail = "",
+  painelAviso = "",
+  painelOcupado = false,
+  formasDeEntrar = { google: false, email: true };
+
+function fechaPainel() {
+  painel = null;
+  painelAviso = "";
+  painelOcupado = false;
+  renderConta();
+}
+
+function renderPainel() {
+  const p = el("div", "painel");
+  p.onclick = (e) => e.stopPropagation();
+
+  if (formasDeEntrar.google) {
+    const g = el("button", "botao", "Entrar com o Google");
+    g.onclick = () => {
+      painelOcupado = true;
+      renderConta();
+      sync.entrar().catch(() => {
+        painelAviso = "O Google recusou a entrada.";
+        painelOcupado = false;
+        renderConta();
+      });
+    };
+    p.appendChild(g);
+    p.appendChild(el("div", "ou", "ou"));
+  }
+
+  const email = el("input");
+  email.type = "email";
+  email.placeholder = "seu e-mail";
+  email.autocomplete = "email";
+  email.value = painelEmail;
+  email.oninput = () => (painelEmail = email.value);
+
+  if (painel === "email") {
+    p.appendChild(
+      el("div", "dica", "Mandamos um código de seis dígitos para você."),
+    );
+    p.appendChild(email);
+    const ok = el(
+      "button",
+      "botao",
+      painelOcupado ? "Enviando…" : "Enviar código",
+    );
+    ok.disabled = painelOcupado;
+    ok.onclick = () => {
+      const quem = painelEmail.trim();
+      if (!quem) return;
+      painelOcupado = true;
+      painelAviso = "";
+      renderConta();
+      sync
+        .pedirCodigo(quem)
+        .then(() => {
+          painel = "codigo";
+          painelOcupado = false;
+          renderConta();
+        })
+        .catch((e) => {
+          painelAviso = /rate|limit|seconds/i.test(e.message || "")
+            ? "Muitos pedidos seguidos. Espere um pouco e tente de novo."
+            : "Não consegui enviar o código para esse endereço.";
+          painelOcupado = false;
+          renderConta();
+        });
+    };
+    email.onkeydown = (e) => {
+      if (e.key === "Enter") ok.onclick();
+    };
+    p.appendChild(ok);
+  } else {
+    p.appendChild(
+      el("div", "dica", "Código enviado para " + painelEmail + "."),
+    );
+    const cod = el("input");
+    cod.inputMode = "numeric";
+    cod.autocomplete = "one-time-code";
+    cod.placeholder = "000000";
+    cod.maxLength = 6;
+    const ok = el("button", "botao", painelOcupado ? "Conferindo…" : "Entrar");
+    ok.disabled = painelOcupado;
+    ok.onclick = () => {
+      const c = cod.value.trim();
+      if (!c) return;
+      painelOcupado = true;
+      painelAviso = "";
+      renderConta();
+      // Dando certo, a sessao muda e o app recarrega sozinho.
+      sync.conferirCodigo(painelEmail.trim(), c).catch(() => {
+        painelAviso = "Código errado ou vencido.";
+        painelOcupado = false;
+        renderConta();
+      });
+    };
+    cod.onkeydown = (e) => {
+      if (e.key === "Enter") ok.onclick();
+    };
+    p.appendChild(cod);
+    p.appendChild(ok);
+    const volta = el("button", "link", "Usar outro e-mail");
+    volta.onclick = () => {
+      painel = "email";
+      painelAviso = "";
+      renderConta();
+    };
+    p.appendChild(volta);
+    setTimeout(() => cod.focus(), 0);
+  }
+
+  if (painelAviso) p.appendChild(el("div", "aviso", painelAviso));
+  return p;
+}
+
 function renderConta() {
-  const box = document.getElementById('conta');
+  const box = document.getElementById("conta");
   if (!box) return;
-  box.innerHTML = '';
+  box.innerHTML = "";
   if (!sync.ligado) return;
 
   const u = sync.quem();
   const recado = RECADO[sync.comoEsta()];
   if (recado) {
-    const s = el('span', 'estado' + (sync.comoEsta() === 'erro' ? ' ruim' : ''), recado);
+    const s = el(
+      "span",
+      "estado" + (sync.comoEsta() === "erro" ? " ruim" : ""),
+      recado,
+    );
     box.appendChild(s);
   }
 
-  const b = el('button', 'link', u ? 'Sair' : 'Entrar com o Google');
-  b.onclick = () => (u ? sync.sair() : sync.entrar());
-  if (u) b.title = u.email || '';
+  const b = el("button", "link", u ? "Sair" : "Entrar");
+  b.onclick = (e) => {
+    e.stopPropagation();
+    if (u) return sync.sair();
+    painel = painel ? null : "email";
+    painelAviso = "";
+    renderConta();
+  };
+  if (u) b.title = u.email || "";
   box.appendChild(b);
+
+  if (!u && painel) box.appendChild(renderPainel());
 }
+
+document.addEventListener("click", () => {
+  if (painel) fechaPainel();
+});
 
 /** Troca o caderno inteiro pelo que veio da nuvem, sem perder onde o app estava. */
 function adotar(remoto) {
@@ -1071,6 +1308,10 @@ if (sync.ligado) {
     adotar(remoto);
     renderConta();
   });
+  sync.formas().then((f) => {
+    formasDeEntrar = f;
+    renderConta();
+  });
 }
 function tick() {
   if (today() !== last) {
@@ -1081,7 +1322,7 @@ function tick() {
     render();
   }
 }
-document.addEventListener('visibilitychange', () => {
+document.addEventListener("visibilitychange", () => {
   if (!document.hidden) {
     tick();
     checkAlarms();
