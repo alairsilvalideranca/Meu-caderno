@@ -1,0 +1,17 @@
+{
+  "name": "meu-caderno",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Caderno digital de notas diarias, com secoes, migracao automatica de pendentes, alarmes e painel mensal.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:single": "vite build --mode single",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "vite": "^8.4.1",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}
