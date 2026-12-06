@@ -1,0 +1,9 @@
+# Copia fiel do <style> do "Meu caderno.html" original. Reformatar aqui mudaria
+# a referencia que o projeto inteiro usa para se comparar com o arquivo.
+src/styles.css
+
+# Saida do build de arquivo unico, gerada por npm run build:single.
+meu-caderno.html
+
+dist
+dist-single
