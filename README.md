@@ -178,6 +178,20 @@ Ele é gerado por `npm run build:single`; para regerá-lo depois de mexer no có
 npm run build:single && cp dist-single/index.html meu-caderno.html
 ```
 
+## Publicar na Vercel
+
+O `vercel.json` já traz o que ela precisa saber, então a importação do repositório
+funciona sem mexer em nada: build `npm run build`, saída em `dist/`.
+
+O app sincroniza sem nenhuma variável de ambiente, porque o projeto do Supabase está
+no código. Defina `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` em
+**Settings → Environment Variables** só se quiser apontar para outro projeto.
+
+Depois do primeiro deploy, pegue o endereço e acrescente no Supabase, em
+**Authentication → URL Configuration**, em **Site URL** e em **Redirect URLs**. Isso só
+é necessário para o login com o Google; o login por código de e-mail funciona em
+qualquer endereço.
+
 ## Rodar localmente
 
 Requer Node.js 20 ou mais novo.
@@ -205,7 +219,10 @@ servidor nenhum.
 
 ```
 index.html       a mesma estrutura do arquivo original
-src/styles.css   o <style> do original, sem alteracao
-src/app.js       o <script> do original, so reformatado para caber em varias linhas
+src/styles.css   o <style> do original, mais o painel de entrada
+src/app.js       o <script> do original, reformatado, mais a area da conta
+src/sync.js      login e sincronizacao pelo Supabase
+supabase/        a migracao que cria a tabela, o RLS e o realtime
 vite.config.js   servidor de desenvolvimento e os dois builds
+vercel.json      build e cabecalhos para a hospedagem na Vercel
 ```
