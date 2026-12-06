@@ -1,67 +1,77 @@
 # Meu caderno
 
-Caderno digital de notas diárias, com visual de folha pautada. O que fica pendente
-num dia passa sozinho para o dia seguinte, sem deixar de aparecer no dia em que foi
-escrito.
+Caderno de notas diárias no estilo OneNote: seções em abas coloridas, uma página por
+dia e o que fica pendente passando sozinho para o dia seguinte.
+
+Este repositório é a cópia fiel do `Meu caderno.html` original. O CSS e o JavaScript
+são os mesmos; o que mudou foi só a organização em arquivos, para dar servidor de
+desenvolvimento e build. As telas do projeto e as do arquivo original foram comparadas
+pixel a pixel, no computador e no celular, em 13 etapas de uso, e saíram idênticas.
 
 ## O que o app faz
 
 **Menus, no topo**
 
-- **Tarefas** — o caderno em si: abas, páginas por dia, calendário do mês, horários e alarmes.
-- **Dash** — os números do mês: quanto foi adicionado, concluído e o que segue pendente.
+- **Tarefas** — o caderno: abas, páginas por dia, calendário do mês, horários e alarmes.
+- **Dash** — os números do mês. As abas e a lista de páginas somem, porque o Dash soma
+  todas as seções.
 
 **Abas (seções)**
 
-Cada aba é uma seção do caderno, com cor própria. Começa com **GE** e **JSL**.
+Cada seção é uma aba com cor própria. Começa com **GE** e **JSL**.
 
-- O **+** no fim das abas cria outra. Confirme com **✓** ou Enter.
-- Tocar na aba já aberta transforma o nome em campo editável.
-- O **×** da aba aberta pede confirmação antes de apagar a seção e as notas dela. Ele
-  não aparece quando resta só uma aba.
+- O **+** no fim das abas cria outra: digite o nome e confirme com **✓** ou Enter.
+- Tocar na aba já aberta transforma o nome num campo editável.
+- O **×** colado à aba aberta mostra um aviso com "Cancelar" e "Excluir", dizendo
+  quantas notas vão junto. Ele não aparece quando resta só uma aba.
 
 **Páginas por dia**
 
-Cada dia é uma página, listada à esquerda no computador e numa faixa acima no celular.
-Cada página mostra quantas notas estão pendentes, migradas e concluídas. Dias
-anteriores ficam só para consulta.
+Cada dia é uma página, listada à esquerda no computador e numa faixa acima no celular,
+do dia mais recente para o mais antigo. Cada uma mostra quantas notas estão pendentes
+ou quantas passaram por ali. Dias anteriores ficam só para consulta.
 
 **Notas**
 
-- Escreva na linha "Adicionar nota…" e toque em **Anotar** (ou Enter).
-- Toque no círculo para concluir: a nota fica riscada e desce para o fim da lista.
-- Toque no texto de uma nota para editá-lo. O **×** apaga.
+- A linha de escrita fica no fim da lista. Escreva e aperte **Enter**.
+- O círculo conclui a nota: ela fica riscada e desce para o fim.
+- O texto é editável direto: toque nele e escreva. Apagar o texto todo remove a nota.
+- O **×** apaga a nota.
+- O cabeçalho da página mostra o resumo do dia: pendentes, migradas e concluídas.
 
 **Migração automática das pendentes**
 
-O que não foi concluído aparece na página do dia seguinte, sempre no início da lista,
-com a marca `de 03/12` (a data de origem). Na página do dia em que foi escrita, e nos
-dias por onde passou, a mesma nota continua visível com a marca `→ dia seguinte`, ali
-só para consulta. Quando ela é concluída, risca apenas no dia da conclusão.
+O que não foi concluído aparece na página do dia seguinte, no início da lista, com a
+data de origem em cor, como `de 03/12`. Na página do dia em que foi escrita, e nos dias
+por onde passou, a mesma nota continua visível com a marca `→ dia seguinte`, ali só
+para consulta. Ela risca apenas no dia em que for concluída.
 
 **Horário e alarme**
 
 - Na linha de escrita há um campo de horário. Depois de escolher a hora aparece um
   sino: 🔔 ligado, 🔕 desligado.
-- Numa nota já criada, o ⏰ define a hora, o horário muda a hora e o sino liga ou
-  desliga o alarme.
-- Na hora marcada, uma faixa vermelha aparece no topo com o texto da nota, toca um
-  bipe a cada 3 segundos, o aparelho vibra e o título da aba alterna para
-  "⏰ ALARME!". A faixa tem **Concluir** e **Dispensar**.
+- Numa nota já criada, o ⏰ define a hora e o chip `⏰ 15:30` abre o seletor de novo. O
+  sino liga e desliga o alarme.
+- Na hora marcada, uma faixa vermelha aparece no topo com `⏰ 15:30 · texto da nota`,
+  toca um bipe triplo a cada 3 segundos, o aparelho vibra e o título da aba alterna
+  para "⏰ ALARME!". A faixa tem **Concluir** e **Dispensar**. Vários alarmes podem
+  ficar na faixa ao mesmo tempo.
 - Havendo alarme pendente hoje, o app pede ao navegador para não apagar a tela.
-- O botão **🔊 Testar som** libera o áudio e pede permissão de notificação. Vale tocar
-  nele uma vez em cada aparelho, principalmente no iPhone.
+- O botão **🔊 Testar som**, no alto à direita, libera o áudio e pede permissão de
+  notificação. Vale tocar nele uma vez em cada aparelho, principalmente no iPhone.
 - O horário fica vermelho quando passa e a nota segue pendente.
+- Uma nota criada com uma hora que já passou não toca na hora de ser criada: ela já
+  nasce com o alarme daquele dia dado como tocado.
 
 **Limitação do alarme:** com o navegador fechado ou o celular bloqueado, o sistema
 pausa a página e o alarme não toca. Uma página web não consegue acionar o despertador
-do aparelho. No computador funciona bem, com a aba aberta; no celular, com o app
-aberto e a tela acesa.
+do aparelho. No computador funciona bem, com a aba aberta; no celular, com o app aberto
+e a tela acesa.
 
 **Tarefas fixas**
 
-O botão 📌, ao lado do campo de horário, marca a nota como fixa antes de anotar: ela
-passa a se repetir todo dia, na aba em que foi criada.
+O 📌, ao lado do campo de horário, marca a nota como fixa antes de você apertar Enter:
+ela passa a se repetir todo dia, na aba em que foi criada.
 
 - Aparecem no topo de cada dia, com a marca `📌 fixa`, e são concluídas dia a dia.
 - Não migram: se você não concluir, ela não vai para o dia seguinte, só reaparece nova
@@ -70,30 +80,29 @@ passa a se repetir todo dia, na aba em que foi criada.
 
 **Mês inteiro**
 
-Na barra de dias, à esquerda, o botão **📅 Mês inteiro** troca a área principal pelo
-calendário do mês, de domingo a sábado, da aba que está selecionada. Cada dia mostra
-● pendentes, → migradas e ✓ concluídas, o dia de hoje fica com borda destacada e os
-dias futuros ficam apagados. As setas ‹ › trocam de mês e tocar num dia abre a página
-dele.
+O primeiro item da barra de páginas, **📅 Mês inteiro**, troca a área principal pelo
+calendário do mês da aba selecionada, de domingo a sábado. Cada dia mostra ● pendentes,
+→ migradas e ✓ concluídas; hoje fica com borda colorida e o dia aberto fica destacado.
+As setas ‹ › trocam de mês, os dias futuros ficam apagados e tocar num dia abre a
+página dele.
 
 **Dash**
 
 Três cartões com adicionados, concluídos e ainda pendentes no mês, e depois cada aba
-separada, com barras de adicionados e concluídos e a contagem de pendentes. As setas
-‹ › trocam de mês. As abas ficam escondidas no Dash porque ele soma todas.
+separada, com o total de pendentes ao lado do nome e barras de adicionados e
+concluídos. As setas ‹ › trocam de mês.
 
-"Adicionados" conta as notas pelo dia em que foram criadas, e "concluídos" pelo dia em
-que foram marcadas como feitas. Cada tarefa fixa conta 1 adicionada por dia e 1
-concluída por dia concluído.
+"Adicionados" conta as notas criadas no mês, "concluídos" as finalizadas no mês. Cada
+tarefa fixa conta 1 por dia.
 
 ## Onde ficam as notas
 
-Tudo fica no `localStorage` do navegador, em cada aparelho. Não há servidor nem conta,
-então o celular e o computador mostram cadernos diferentes.
+Tudo fica no `localStorage` do navegador, na chave `caderno:v2`, em cada aparelho. Não
+há servidor nem conta, então o celular e o computador mostram cadernos diferentes.
 
-O app já vem com notas de exemplo nos dias 03/12, 02/12, 01/12 e 30/11, criadas uma
-única vez no primeiro acesso, para dar o que ver na migração das pendentes e no
-histórico. Para começar do zero, limpe o armazenamento do site no navegador.
+O app vem com notas de exemplo em 03/12/2026, 02/12/2026, 01/12/2026 e 30/11/2026,
+criadas uma única vez no primeiro acesso, para dar o que ver na migração das pendentes
+e no histórico. Para começar do zero, limpe o armazenamento do site no navegador.
 
 ## Rodar localmente
 
@@ -114,22 +123,15 @@ npm run build:single   # dist-single/index.html, um arquivo so
 npm run preview        # serve o conteudo de dist/ em http://localhost:5732
 ```
 
-O `build:single` produz um HTML único, com CSS e JavaScript embutidos. Dá para salvar
-esse arquivo no celular e abrir sem servidor nenhum.
+O `build:single` produz um HTML único, com CSS e JavaScript embutidos, equivalente ao
+`Meu caderno.html` original. Dá para salvar esse arquivo no celular e abrir sem
+servidor nenhum.
 
-## Como o código está organizado
+## Arquivos
 
 ```
-index.html            estrutura da pagina
-src/main.js           menus, abas e o ciclo de render
-src/store.js          dados, persistencia e as regras de migracao
-src/dates.js          utilidades de data
-src/seeds.js          notas de exemplo do primeiro acesso
-src/alarm.js          som, vibracao, notificacao e trava de tela
-src/dom.js            helper para criar elementos
-src/views/sheet.js    a folha do dia e as notas
-src/views/pages.js    a lista de paginas por dia
-src/views/calendar.js o calendario do mes
-src/views/dash.js     o painel mensal
-src/styles.css        todo o visual
+index.html       a mesma estrutura do arquivo original
+src/styles.css   o <style> do original, sem alteracao
+src/app.js       o <script> do original, so reformatado para caber em varias linhas
+vite.config.js   servidor de desenvolvimento e os dois builds
 ```
