@@ -1,11 +1,11 @@
-import { createClient } from "@supabase/supabase-js";
+import { createClient } from '@supabase/supabase-js';
 
 // Estes dois valores ficam no repositorio de proposito. Eles vao parar no
 // navegador de quem abre o app de qualquer jeito, e quem protege as notas e o
 // RLS do banco, que so deixa cada conta alcancar a propria linha. A chave
 // service_role, essa sim secreta, nunca entra aqui.
-const PADRAO_URL = "https://xszjhhnuwcrwevsetjak.supabase.co";
-const PADRAO_ANON = "sb_publishable_XPtxv4zy7HatZOa6OzfIGg_67_qv_2Q";
+const PADRAO_URL = 'https://xszjhhnuwcrwevsetjak.supabase.co';
+const PADRAO_ANON = 'sb_publishable_XPtxv4zy7HatZOa6OzfIGg_67_qv_2Q';
 
 const URL = import.meta.env.VITE_SUPABASE_URL || PADRAO_URL;
 const ANON = import.meta.env.VITE_SUPABASE_ANON_KEY || PADRAO_ANON;
@@ -31,7 +31,7 @@ let aoChegar = () => {};
 let canal = null;
 let envioAgendado = null;
 let ultimoEnviado = null;
-let estado = ligado ? "desligado" : "local";
+let estado = ligado ? 'desligado' : 'local';
 
 export const quem = () => usuario;
 export const comoEsta = () => estado;
@@ -54,7 +54,7 @@ export function observar({ mudouEstado, chegouDeFora }) {
 export async function formas() {
   if (!sb) return { google: false, email: false };
   try {
-    const r = await fetch(URL + "/auth/v1/settings", {
+    const r = await fetch(URL + '/auth/v1/settings', {
       headers: { apikey: ANON },
     });
     const j = await r.json();
@@ -70,8 +70,8 @@ export async function entrar() {
   // Volta para a mesma pagina, sem o fragmento que o OAuth deixa na URL.
   const volta = window.location.origin + window.location.pathname;
   const { error } = await sb.auth.signInWithOAuth({
-    provider: "google",
-    options: { redirectTo: volta, queryParams: { prompt: "select_account" } },
+    provider: 'google',
+    options: { redirectTo: volta, queryParams: { prompt: 'select_account' } },
   });
   if (error) throw error;
 }
@@ -91,7 +91,7 @@ export async function conferirCodigo(email, codigo) {
   const { error } = await sb.auth.verifyOtp({
     email,
     token: codigo,
-    type: "email",
+    type: 'email',
   });
   if (error) throw error;
 }
@@ -103,9 +103,9 @@ export async function sair() {
 
 async function baixar() {
   const { data, error } = await sb
-    .from("cadernos")
-    .select("data")
-    .eq("user_id", usuario.id)
+    .from('cadernos')
+    .select('data')
+    .eq('user_id', usuario.id)
     .maybeSingle();
   if (error) throw error;
   return data ? data.data : null;
@@ -115,24 +115,21 @@ async function subir(S) {
   const corpo = JSON.stringify(S);
   ultimoEnviado = corpo;
   const { error } = await sb
-    .from("cadernos")
-    .upsert(
-      { user_id: usuario.id, data: JSON.parse(corpo) },
-      { onConflict: "user_id" },
-    );
+    .from('cadernos')
+    .upsert({ user_id: usuario.id, data: JSON.parse(corpo) }, { onConflict: 'user_id' });
   if (error) throw error;
 }
 
 function escutar() {
   if (canal) sb.removeChannel(canal);
   canal = sb
-    .channel("caderno-" + usuario.id)
+    .channel('caderno-' + usuario.id)
     .on(
-      "postgres_changes",
+      'postgres_changes',
       {
-        event: "*",
-        schema: "public",
-        table: "cadernos",
+        event: '*',
+        schema: 'public',
+        table: 'cadernos',
         filter: `user_id=eq.${usuario.id}`,
       },
       (msg) => {
@@ -153,13 +150,13 @@ function escutar() {
 export function guardar(S) {
   if (!sb || !usuario) return;
   clearTimeout(envioAgendado);
-  marca("gravando");
+  marca('gravando');
   envioAgendado = setTimeout(async () => {
     try {
       await subir(S);
-      marca("guardado");
+      marca('guardado');
     } catch (e) {
-      marca("erro");
+      marca('erro');
     }
   }, 1000);
 }
@@ -182,23 +179,23 @@ export async function comecar(local) {
   });
 
   if (!usuario) {
-    marca("deslogado");
+    marca('deslogado');
     return null;
   }
 
-  marca("lendo");
+  marca('lendo');
   try {
     const remoto = await baixar();
     escutar();
     if (remoto && remoto.secs && remoto.secs.length) {
-      marca("guardado");
+      marca('guardado');
       return remoto;
     }
     await subir(local);
-    marca("guardado");
+    marca('guardado');
     return null;
   } catch (e) {
-    marca("erro");
+    marca('erro');
     return null;
   }
 }
