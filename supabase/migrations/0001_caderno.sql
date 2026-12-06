@@ -11,32 +11,35 @@ create table if not exists public.cadernos (
 alter table public.cadernos enable row level security;
 
 -- Cada pessoa alcanca apenas a propria linha, em qualquer operacao.
+-- auth.uid() vai dentro de um select para ser avaliado uma vez por consulta,
+-- e nao uma vez por linha.
 drop policy if exists "cada um le o seu caderno" on public.cadernos;
 create policy "cada um le o seu caderno"
   on public.cadernos for select
-  using (auth.uid() = user_id);
+  using ((select auth.uid()) = user_id);
 
 drop policy if exists "cada um cria o seu caderno" on public.cadernos;
 create policy "cada um cria o seu caderno"
   on public.cadernos for insert
-  with check (auth.uid() = user_id);
+  with check ((select auth.uid()) = user_id);
 
 drop policy if exists "cada um altera o seu caderno" on public.cadernos;
 create policy "cada um altera o seu caderno"
   on public.cadernos for update
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
 
 drop policy if exists "cada um apaga o seu caderno" on public.cadernos;
 create policy "cada um apaga o seu caderno"
   on public.cadernos for delete
-  using (auth.uid() = user_id);
+  using ((select auth.uid()) = user_id);
 
 -- updated_at e quem decide qual versao e a mais nova quando dois aparelhos
 -- gravam, entao o banco o escreve, e nao o navegador.
 create or replace function public.toca_updated_at()
 returns trigger
 language plpgsql
+set search_path = ''
 as $$
 begin
   new.updated_at = now();

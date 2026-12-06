@@ -104,13 +104,15 @@ no celular aparece no computador, e vice-versa.
 Enquanto as variáveis não existirem, o app roda exatamente como antes: sem conta, sem
 botão de login e sem nenhuma chamada de rede.
 
-### 1. Criar o projeto no Supabase
+### 1. O projeto no Supabase
 
-1. Crie a conta e o projeto em https://supabase.com/dashboard/new
-2. Abra **SQL Editor** e rode o conteúdo de `supabase/migrations/0001_caderno.sql`. Ele
-   cria a tabela `cadernos`, liga o RLS para cada pessoa alcançar só o próprio caderno
-   e habilita o realtime.
-3. Em **Project Settings → API**, copie o **Project URL** e a **anon public key**.
+O projeto **meu-caderno** (`xszjhhnuwcrwevsetjak`, região São Paulo) já existe, e a
+migração `supabase/migrations/0001_caderno.sql` já foi aplicada: a tabela `cadernos`
+está criada, com RLS deixando cada pessoa alcançar só a própria linha, e o realtime
+ligado.
+
+Para recriar isso em outro projeto, rode o conteúdo daquele arquivo no **SQL Editor** e
+pegue o **Project URL** e a **anon public key** em **Project Settings → API**.
 
 ### 2. Ligar o login com o Google
 
