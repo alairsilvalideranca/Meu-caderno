@@ -106,13 +106,14 @@ Ao lado do botão fica o estado em texto: "Notas salvas só neste aparelho", "Sa
 
 ### Entrar
 
-**Por e-mail** funciona desde já, sem nenhuma configuração: digite o endereço, receba um
-código de seis dígitos e digite o código. A sessão fica guardada, então você só faz isso
-uma vez por aparelho.
+Com a sincronização ligada, o app abre numa **página de entrada**. Sem conta, o caderno
+não aparece. Depois do login, o topo mostra o **nome da pessoa** e o botão **Sair**.
 
-**Pelo Google** exige credenciais criadas no Google Cloud, que o Supabase não traz
-prontas. Enquanto isso não for feito, o botão do Google nem aparece — o app consulta o
-projeto ao abrir e só oferece o que de fato está ligado.
+**Por e-mail:** digite o endereço, receba um código de seis dígitos e digite o código. A
+sessão fica guardada, então você só faz isso uma vez por aparelho.
+
+**Pelo Google:** o botão só aparece quando o provedor estiver ligado no Supabase. O app
+consulta o projeto ao abrir e oferece o que de fato está ativo.
 
 1. Em https://console.cloud.google.com/apis/credentials, crie um **OAuth client ID** do
    tipo **Web application**.

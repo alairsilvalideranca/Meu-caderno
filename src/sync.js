@@ -31,7 +31,9 @@ let aoChegar = () => {};
 let canal = null;
 let envioAgendado = null;
 let ultimoEnviado = null;
-let estado = ligado ? 'desligado' : 'local';
+// "iniciando" evita mostrar o caderno (ou a tela de entrada) antes de saber
+// se ja existe sessao neste aparelho.
+let estado = ligado ? 'iniciando' : 'local';
 
 export const quem = () => usuario;
 export const comoEsta = () => estado;

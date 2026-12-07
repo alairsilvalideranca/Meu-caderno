@@ -1069,6 +1069,14 @@ document.getElementById('test').onclick = () => {
   askNotif();
   beep();
 };
+// Com sincronizacao ligada, o caderno so aparece depois do login.
+if (sync.ligado) {
+  const app0 = document.getElementById('app');
+  const entrada0 = document.getElementById('entrada');
+  if (app0) app0.hidden = true;
+  if (entrada0) entrada0.hidden = false;
+}
+
 load();
 render();
 checkAlarms();
@@ -1076,122 +1084,157 @@ checkAlarms();
 // --- conta e sincronizacao entre aparelhos ---
 
 const RECADO = {
-  deslogado: 'Notas salvas só neste aparelho',
+  iniciando: 'Abrindo…',
+  deslogado: '',
   lendo: 'Buscando o caderno…',
   gravando: 'Salvando…',
   guardado: 'Tudo salvo',
   erro: 'Sem conexão. As notas ficam no aparelho',
 };
 
-// Estado do painel de entrada: fechado, pedindo o email, ou esperando o codigo.
-let painel = null,
-  painelEmail = '',
-  painelAviso = '',
-  painelOcupado = false,
+let etapaEntrada = 'email',
+  entradaEmail = '',
+  entradaAviso = '',
+  entradaOcupado = false,
   formasDeEntrar = { google: false, email: true };
 
-function fechaPainel() {
-  painel = null;
-  painelAviso = '';
-  painelOcupado = false;
-  renderConta();
+function nomeDaConta(u) {
+  if (!u) return '';
+  const m = u.user_metadata || {};
+  return (
+    m.full_name ||
+    m.name ||
+    m.preferred_username ||
+    (u.email ? u.email.split('@')[0] : 'Conta')
+  );
 }
 
-function renderPainel() {
-  const p = el('div', 'painel');
-  p.onclick = (e) => e.stopPropagation();
+function precisaEntrar() {
+  return sync.ligado && !sync.quem();
+}
+
+function mostrarApp(visivel) {
+  const app = document.getElementById('app');
+  const entrada = document.getElementById('entrada');
+  if (!app || !entrada) return;
+  if (!sync.ligado) {
+    app.hidden = false;
+    entrada.hidden = true;
+    return;
+  }
+  app.hidden = !visivel;
+  entrada.hidden = visivel;
+}
+
+function renderEntrada() {
+  const box = document.getElementById('entrada');
+  if (!box) return;
+  box.innerHTML = '';
+
+  const cartao = el('div', 'cartao');
+  cartao.appendChild(el('h1', '', 'Meu caderno'));
+
+  if (sync.comoEsta() === 'iniciando') {
+    cartao.appendChild(el('div', 'espera', 'Abrindo sua conta…'));
+    box.appendChild(cartao);
+    return;
+  }
+
+  cartao.appendChild(el('p', 'sub', 'Entre para ver suas notas neste aparelho e no outro.'));
 
   if (formasDeEntrar.google) {
-    const g = el('button', 'botao', 'Entrar com o Google');
+    const g = el('button', 'botao claro', 'Entrar com o Google');
+    g.disabled = entradaOcupado;
     g.onclick = () => {
-      painelOcupado = true;
-      renderConta();
+      entradaOcupado = true;
+      entradaAviso = '';
+      renderTelaConta();
       sync.entrar().catch(() => {
-        painelAviso = 'O Google recusou a entrada.';
-        painelOcupado = false;
-        renderConta();
+        entradaAviso = 'O Google recusou a entrada.';
+        entradaOcupado = false;
+        renderTelaConta();
       });
     };
-    p.appendChild(g);
-    p.appendChild(el('div', 'ou', 'ou'));
+    cartao.appendChild(g);
+    if (formasDeEntrar.email) cartao.appendChild(el('div', 'ou', 'ou'));
   }
 
-  const email = el('input');
-  email.type = 'email';
-  email.placeholder = 'seu e-mail';
-  email.autocomplete = 'email';
-  email.value = painelEmail;
-  email.oninput = () => (painelEmail = email.value);
-
-  if (painel === 'email') {
-    p.appendChild(el('div', 'dica', 'Mandamos um código de seis dígitos para você.'));
-    p.appendChild(email);
-    const ok = el('button', 'botao', painelOcupado ? 'Enviando…' : 'Enviar código');
-    ok.disabled = painelOcupado;
-    ok.onclick = () => {
-      const quem = painelEmail.trim();
-      if (!quem) return;
-      painelOcupado = true;
-      painelAviso = '';
-      renderConta();
-      sync
-        .pedirCodigo(quem)
-        .then(() => {
-          painel = 'codigo';
-          painelOcupado = false;
-          renderConta();
-        })
-        .catch((e) => {
-          painelAviso = /rate|limit|seconds/i.test(e.message || '')
-            ? 'Muitos pedidos seguidos. Espere um pouco e tente de novo.'
-            : 'Não consegui enviar o código para esse endereço.';
-          painelOcupado = false;
-          renderConta();
+  if (formasDeEntrar.email) {
+    if (etapaEntrada === 'email') {
+      cartao.appendChild(
+        el('div', 'dica', 'Mandamos um código de seis dígitos para o seu e-mail.'),
+      );
+      const email = el('input');
+      email.type = 'email';
+      email.placeholder = 'seu e-mail';
+      email.autocomplete = 'email';
+      email.value = entradaEmail;
+      email.oninput = () => (entradaEmail = email.value);
+      const ok = el('button', 'botao', entradaOcupado ? 'Enviando…' : 'Enviar código');
+      ok.disabled = entradaOcupado;
+      ok.onclick = () => {
+        const quem = entradaEmail.trim();
+        if (!quem) return;
+        entradaOcupado = true;
+        entradaAviso = '';
+        renderTelaConta();
+        sync
+          .pedirCodigo(quem)
+          .then(() => {
+            etapaEntrada = 'codigo';
+            entradaOcupado = false;
+            renderTelaConta();
+          })
+          .catch((e) => {
+            entradaAviso = /rate|limit|seconds/i.test(e.message || '')
+              ? 'Muitos pedidos seguidos. Espere um pouco e tente de novo.'
+              : 'Não consegui enviar o código para esse endereço.';
+            entradaOcupado = false;
+            renderTelaConta();
+          });
+      };
+      email.onkeydown = (e) => {
+        if (e.key === 'Enter') ok.onclick();
+      };
+      cartao.append(email, ok);
+      setTimeout(() => email.focus(), 0);
+    } else {
+      cartao.appendChild(el('div', 'dica', 'Código enviado para ' + entradaEmail + '.'));
+      const cod = el('input');
+      cod.inputMode = 'numeric';
+      cod.autocomplete = 'one-time-code';
+      cod.placeholder = '000000';
+      cod.maxLength = 6;
+      const ok = el('button', 'botao', entradaOcupado ? 'Conferindo…' : 'Entrar');
+      ok.disabled = entradaOcupado;
+      ok.onclick = () => {
+        const c = cod.value.trim();
+        if (!c) return;
+        entradaOcupado = true;
+        entradaAviso = '';
+        renderTelaConta();
+        sync.conferirCodigo(entradaEmail.trim(), c).catch(() => {
+          entradaAviso = 'Código errado ou vencido.';
+          entradaOcupado = false;
+          renderTelaConta();
         });
-    };
-    email.onkeydown = (e) => {
-      if (e.key === 'Enter') ok.onclick();
-    };
-    p.appendChild(ok);
-  } else {
-    p.appendChild(el('div', 'dica', 'Código enviado para ' + painelEmail + '.'));
-    const cod = el('input');
-    cod.inputMode = 'numeric';
-    cod.autocomplete = 'one-time-code';
-    cod.placeholder = '000000';
-    cod.maxLength = 6;
-    const ok = el('button', 'botao', painelOcupado ? 'Conferindo…' : 'Entrar');
-    ok.disabled = painelOcupado;
-    ok.onclick = () => {
-      const c = cod.value.trim();
-      if (!c) return;
-      painelOcupado = true;
-      painelAviso = '';
-      renderConta();
-      // Dando certo, a sessao muda e o app recarrega sozinho.
-      sync.conferirCodigo(painelEmail.trim(), c).catch(() => {
-        painelAviso = 'Código errado ou vencido.';
-        painelOcupado = false;
-        renderConta();
-      });
-    };
-    cod.onkeydown = (e) => {
-      if (e.key === 'Enter') ok.onclick();
-    };
-    p.appendChild(cod);
-    p.appendChild(ok);
-    const volta = el('button', 'link', 'Usar outro e-mail');
-    volta.onclick = () => {
-      painel = 'email';
-      painelAviso = '';
-      renderConta();
-    };
-    p.appendChild(volta);
-    setTimeout(() => cod.focus(), 0);
+      };
+      cod.onkeydown = (e) => {
+        if (e.key === 'Enter') ok.onclick();
+      };
+      const volta = el('button', 'link', 'Usar outro e-mail');
+      volta.onclick = () => {
+        etapaEntrada = 'email';
+        entradaAviso = '';
+        renderTelaConta();
+      };
+      cartao.append(cod, ok, volta);
+      setTimeout(() => cod.focus(), 0);
+    }
   }
 
-  if (painelAviso) p.appendChild(el('div', 'aviso', painelAviso));
-  return p;
+  if (entradaAviso) cartao.appendChild(el('div', 'aviso', entradaAviso));
+  box.appendChild(cartao);
 }
 
 function renderConta() {
@@ -1201,29 +1244,33 @@ function renderConta() {
   if (!sync.ligado) return;
 
   const u = sync.quem();
+  if (!u) return;
+
+  const quem = el('span', 'quem', nomeDaConta(u));
+  quem.title = u.email || '';
+  box.appendChild(quem);
+
   const recado = RECADO[sync.comoEsta()];
   if (recado) {
-    const s = el('span', 'estado' + (sync.comoEsta() === 'erro' ? ' ruim' : ''), recado);
-    box.appendChild(s);
+    box.appendChild(
+      el('span', 'estado' + (sync.comoEsta() === 'erro' ? ' ruim' : ''), recado),
+    );
   }
 
-  const b = el('button', 'link', u ? 'Sair' : 'Entrar');
-  b.onclick = (e) => {
-    e.stopPropagation();
-    if (u) return sync.sair();
-    painel = painel ? null : 'email';
-    painelAviso = '';
-    renderConta();
-  };
-  if (u) b.title = u.email || '';
-  box.appendChild(b);
-
-  if (!u && painel) box.appendChild(renderPainel());
+  const sair = el('button', 'link', 'Sair');
+  sair.onclick = () => sync.sair();
+  box.appendChild(sair);
 }
 
-document.addEventListener('click', () => {
-  if (painel) fechaPainel();
-});
+function renderTelaConta() {
+  if (precisaEntrar()) {
+    mostrarApp(false);
+    renderEntrada();
+  } else {
+    mostrarApp(true);
+    renderConta();
+  }
+}
 
 /** Troca o caderno inteiro pelo que veio da nuvem, sem perder onde o app estava. */
 function adotar(remoto) {
@@ -1240,23 +1287,27 @@ function adotar(remoto) {
 }
 
 sync.observar({
-  mudouEstado: renderConta,
+  mudouEstado: renderTelaConta,
   chegouDeFora: (remoto) => {
     adotar(remoto);
-    renderConta();
+    renderTelaConta();
   },
 });
-renderConta();
 
 if (sync.ligado) {
+  // Esconde o caderno ate saber se ha sessao; o HTML offline nao passa por aqui.
+  mostrarApp(false);
+  renderEntrada();
   sync.comecar(S).then((remoto) => {
-    adotar(remoto);
-    renderConta();
+    if (remoto) adotar(remoto);
+    renderTelaConta();
   });
   sync.formas().then((f) => {
     formasDeEntrar = f;
-    renderConta();
+    renderTelaConta();
   });
+} else {
+  mostrarApp(true);
 }
 function tick() {
   if (today() !== last) {
