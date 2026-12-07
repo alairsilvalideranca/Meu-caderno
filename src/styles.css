@@ -177,6 +177,23 @@ button:focus-visible,input:focus-visible,[contenteditable]:focus-visible{outline
 .adi-meta{font-size:12px;color:var(--faint)}
 .busca-row.done .txt{color:var(--faint);text-decoration:line-through}
 .busca-res .prio-mark{pointer-events:none}
+.link-serie{border:0;background:none;color:var(--faint);font-size:12px;text-decoration:underline;padding:2px 4px;white-space:nowrap}
+.link-serie:hover{color:var(--ink)}
+.dica-regra{margin:0;font-size:12px;color:var(--faint)}
+.foot.dados{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
+.foot.dados .atualizado{font-size:11px;color:var(--faint)}
+.ajuda-bg{position:fixed;inset:0;background:#0006;z-index:40;display:flex;align-items:center;justify-content:center;padding:16px}
+.ajuda{width:min(420px,100%);background:var(--sheet);border:1px solid var(--line);border-radius:14px;padding:20px;box-shadow:0 18px 40px #00000033}
+.ajuda h3{margin:0 0 12px;font-size:18px}
+.atalhos{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.atalhos li{display:flex;align-items:center;gap:12px;font-size:14px}
+.atalhos kbd{flex:none;min-width:52px;text-align:center;border:1px solid var(--line);background:var(--side);border-radius:6px;padding:4px 8px;font:600 12px/1 ui-monospace,Menlo,Consolas,monospace}
+@media print{
+  .top,.pages,.ring,.foot,.filtros,.meta-nova,.migbar,.aviso-notif,.toast,.ajuda-bg,.brand-actions,#entrada{display:none !important}
+  .body{display:block;border:0}
+  .canvas{padding:0}
+  .app{max-width:none}
+}
 @media (max-width:640px){
  .body{flex-direction:column}
  .pages{width:100%;display:flex;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:0}

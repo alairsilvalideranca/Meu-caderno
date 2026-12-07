@@ -73,15 +73,18 @@ pausa a página e o alarme não toca. Uma página web não consegue acionar o de
 do aparelho. No computador funciona bem, com a aba aberta; no celular, com o app aberto
 e a tela acesa.
 
-**Tarefas fixas**
+**Tarefas recorrentes**
 
-O 📌, ao lado do campo de horário, marca a nota como fixa antes de você apertar Enter:
-ela passa a se repetir todo dia, na aba em que foi criada.
+Em **Repetir**, escolha diária, dias úteis, mensal (dia X) ou anual. A tarefa aparece
+sozinha nos dias certos. O **×** oculta só a ocorrência; **Encerrar série** para a
+repetição a partir de hoje.
 
-- Aparecem no topo de cada dia, com a marca `📌 fixa`, e são concluídas dia a dia.
-- Não migram: se você não concluir, ela não vai para o dia seguinte, só reaparece nova
-  no dia seguinte.
-- O **×** para a repetição a partir de hoje e mantém o histórico dos dias passados.
+**Atalhos:** `N` nova tarefa · `←` `→` dias · `/` busca · `?` lista. Não disparam
+enquanto você digita num campo.
+
+**Dados:** objeto versionado (`v` + `updatedAt`), backup/import JSON, export CSV e PDF.
+Armazenamento isolado em `src/storage.js` (localStorage; a versão web já sincroniza via
+Supabase).
 
 **Mês inteiro**
 

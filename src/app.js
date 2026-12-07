@@ -1,15 +1,22 @@
 import * as sync from './sync.js';
+import * as store from './storage.js';
 
-const KEY = 'caderno:v2',
-  THEME_KEY = 'caderno:tema',
+const THEME_KEY = 'caderno:tema',
   COLORS = ['#7a3fb0', '#2b7cd3', '#1f9d6b', '#d9822b', '#c2416b'],
   TAG_COLORS = ['#7a3fb0', '#2b7cd3', '#1f9d6b', '#d9822b', '#c2416b', '#5b6abf'],
   PRIOS = [
     { id: 'alta', nome: 'Alta', c: '#c62f2f' },
     { id: 'media', nome: 'Média', c: '#d9822b' },
     { id: 'baixa', nome: 'Baixa', c: '#2b7cd3' },
+  ],
+  RULES = [
+    { id: '', nome: 'Uma vez' },
+    { id: 'daily', nome: 'Diária' },
+    { id: 'weekdays', nome: 'Dias úteis' },
+    { id: 'monthly', nome: 'Mensal' },
+    { id: 'yearly', nome: 'Anual' },
   ];
-let S = { secs: [], tasks: [] },
+let S = { secs: [], tasks: [], fixed: [], fixdone: {}, tags: [] },
   cur = null,
   view = null,
   adding = false,
@@ -24,7 +31,7 @@ let S = { secs: [], tasks: [] },
   newTime = '',
   newAlarm = false,
   newText = '',
-  newFixed = false,
+  newRule = '',
   newPrio = '',
   newTags = [],
   editId = null,
@@ -37,7 +44,9 @@ let S = { secs: [], tasks: [] },
   busca = '',
   dashScope = 'all',
   novaTag = false,
-  novaTagNome = '';
+  novaTagNome = '',
+  ajudaAberta = false,
+  updatedAt = null;
 const iso = (d) => {
   const p = (n) => String(n).padStart(2, '0');
   return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
@@ -53,50 +62,58 @@ const addDays = (s, n) => {
   return iso(d);
 };
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-function save() {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(S));
-  } catch (e) {}
-  sync.guardar(S);
-}
-function load() {
-  try {
-    const r = localStorage.getItem(KEY);
-    if (r) S = JSON.parse(r);
-    else {
-      const old = localStorage.getItem('caderno:v1');
-      if (old) {
-        const id = uid();
-        S = {
-          secs: [{ id, name: 'Geral', c: COLORS[0] }],
-          tasks: JSON.parse(old).map((k) => ({ ...k, sec: id })),
-        };
-      }
-    }
-  } catch (e) {}
-  if (!S || typeof S !== 'object') S = { secs: [], tasks: [] };
-  if (!Array.isArray(S.secs)) S.secs = [];
-  if (!Array.isArray(S.tasks)) S.tasks = [];
-  if (!S.secs.length) {
-    S = {
-      secs: [
-        { id: 'pessoal', name: 'GE', c: COLORS[0] },
-        { id: 'trabalho', name: 'JSL', c: COLORS[1] },
-      ],
-      tasks: [],
-      fixed: [],
-      fixdone: {},
-    };
+
+function normalizar(dados) {
+  if (!dados || typeof dados !== 'object') {
+    dados = { secs: [], tasks: [], fixed: [], fixdone: {}, tags: [] };
   }
-  S.fixed = Array.isArray(S.fixed) ? S.fixed : [];
-  S.fixdone = S.fixdone && typeof S.fixdone === 'object' ? S.fixdone : {};
-  S.tags = Array.isArray(S.tags) ? S.tags : [];
-  S.tasks.forEach((k, i) => {
+  if (!Array.isArray(dados.secs)) dados.secs = [];
+  if (!Array.isArray(dados.tasks)) dados.tasks = [];
+  if (!dados.secs.length) {
+    dados.secs = [
+      { id: 'pessoal', name: 'GE', c: COLORS[0] },
+      { id: 'trabalho', name: 'JSL', c: COLORS[1] },
+    ];
+    dados.tasks = [];
+    dados.fixed = [];
+    dados.fixdone = {};
+    dados.tags = [];
+  }
+  dados.fixed = Array.isArray(dados.fixed) ? dados.fixed : [];
+  dados.fixdone =
+    dados.fixdone && typeof dados.fixdone === 'object' ? dados.fixdone : {};
+  dados.tags = Array.isArray(dados.tags) ? dados.tags : [];
+  dados.tasks.forEach((k, i) => {
     if (k.ord == null) k.ord = i;
     if (k.moves == null) k.moves = 0;
     if (!k.from) k.from = k.date;
     if (!Array.isArray(k.tags)) k.tags = [];
   });
+  dados.fixed.forEach((f) => {
+    if (!f.rule) f.rule = 'daily';
+    if (!f.skip || typeof f.skip !== 'object') f.skip = {};
+    if ((f.rule === 'monthly' || f.rule === 'yearly') && !f.md) {
+      f.md = parse(f.since).getDate();
+    }
+    if (f.rule === 'yearly' && !f.mm) f.mm = parse(f.since).getMonth() + 1;
+  });
+  return dados;
+}
+
+function save() {
+  const env = store.gravar(S);
+  updatedAt = env.updatedAt;
+  sync.guardar(S);
+}
+function load() {
+  const env = store.carregar();
+  if (env) {
+    S = normalizar(env.data);
+    updatedAt = env.updatedAt;
+  } else {
+    S = normalizar(null);
+    updatedAt = null;
+  }
   cur = S.secs[0].id;
   view = today();
   aplicarTema(lerTema());
@@ -192,10 +209,15 @@ function render() {
   renderMenu();
   if (menu === 'dash') {
     renderDash();
+    const c = document.getElementById('canvas');
+    c.appendChild(renderFerramentas());
+    if (ajudaAberta) c.appendChild(renderAjuda());
     return;
   }
   if (busca.trim()) {
     renderBusca();
+    const c = document.getElementById('canvas');
+    if (ajudaAberta) c.appendChild(renderAjuda());
     return;
   }
   const s = sec(),
@@ -365,6 +387,8 @@ function render() {
   c.innerHTML = '';
   if (monthMode) {
     renderMonth(c, mine, t);
+    c.appendChild(renderFerramentas());
+    if (ajudaAberta) c.appendChild(renderAjuda());
     return;
   }
   const full = parse(view).toLocaleDateString('pt-BR', {
@@ -473,12 +497,13 @@ function render() {
     const a = el('div', 'addrow');
     a.appendChild(el('span', 'dot'));
     const i = el('input');
-    i.placeholder = newFixed
-      ? 'Tarefa fixa (repete todo dia)…'
+    i.placeholder = newRule
+      ? 'Tarefa recorrente…'
       : items.length || fxs.length
         ? 'Adicionar nota…'
         : 'Escreva a primeira nota do dia…';
     i.setAttribute('aria-label', 'Nova nota');
+    i.id = 'nova-nota';
     i.maxLength = 300;
     i.value = newText;
     i.oninput = () => {
@@ -509,8 +534,18 @@ function render() {
       newText = '';
       newPrio = '';
       newTags = [];
-      if (newFixed) {
-        const fx = { id: nk.id, sec: cur, text: v, since: t };
+      if (newRule) {
+        const since = parse(t);
+        const fx = {
+          id: nk.id,
+          sec: cur,
+          text: v,
+          since: t,
+          rule: newRule,
+          skip: {},
+        };
+        if (newRule === 'monthly' || newRule === 'yearly') fx.md = since.getDate();
+        if (newRule === 'yearly') fx.mm = since.getMonth() + 1;
         if (nk.time) {
           fx.time = nk.time;
           fx.alarm = nk.alarm;
@@ -518,11 +553,12 @@ function render() {
         }
         S.fixed.push(fx);
       } else S.tasks.push(nk);
-      newFixed = false;
+      newRule = '';
       if (nk.alarm) pedirNotificacao(true);
       save();
       render();
-      document.querySelector('.addrow input').focus();
+      const foco = document.getElementById('nova-nota');
+      if (foco) foco.focus();
     };
     i.onkeydown = (e) => {
       if (e.key === 'Enter') add();
@@ -535,7 +571,9 @@ function render() {
       box.appendChild(el('p', 'empty', 'Nenhuma nota ainda. Escreva acima e aperte Enter.'));
   }
   c.appendChild(box);
+  c.appendChild(renderFerramentas());
   if (undo) c.appendChild(renderUndo());
+  if (ajudaAberta) c.appendChild(renderAjuda());
   if (confirmDel && S.secs.length > 1) {
     const n = mine.length,
       bar = el('div', 'confirm');
@@ -628,15 +666,33 @@ function apagarNota(k) {
   render();
 }
 
-function apagarFixa(f, t) {
-  const copia = { ...f };
+function encerrarSerie(f, t) {
+  const copia = { ...f, skip: { ...(f.skip || {}) } };
   if (f.since >= t) S.fixed = S.fixed.filter((x) => x !== f);
   else f.end = t;
   save();
   if (undo && undo.timer) clearTimeout(undo.timer);
   undo = {
-    kind: 'fixed',
+    kind: 'fixed-end',
     item: copia,
+    timer: setTimeout(() => {
+      undo = null;
+      render();
+    }, 6000),
+  };
+  render();
+}
+
+function pularOcorrencia(f, d) {
+  f.skip = f.skip || {};
+  f.skip[d] = true;
+  if (S.fixdone[d]) S.fixdone[d] = S.fixdone[d].filter((x) => x !== f.id);
+  save();
+  if (undo && undo.timer) clearTimeout(undo.timer);
+  undo = {
+    kind: 'fixed-skip',
+    id: f.id,
+    date: d,
     timer: setTimeout(() => {
       undo = null;
       render();
@@ -649,14 +705,24 @@ function desfazer() {
   if (!undo) return;
   clearTimeout(undo.timer);
   if (undo.kind === 'task') S.tasks.push(undo.item);
-  else if (undo.kind === 'fixed') {
+  else if (undo.kind === 'fixed-end') {
     const f = undo.item;
     delete f.end;
     if (!S.fixed.some((x) => x.id === f.id)) S.fixed.push(f);
     else {
-      const cur = S.fixed.find((x) => x.id === f.id);
-      if (cur) delete cur.end;
+      const curF = S.fixed.find((x) => x.id === f.id);
+      if (curF) {
+        delete curF.end;
+        curF.skip = f.skip || {};
+      }
     }
+  } else if (undo.kind === 'fixed-skip') {
+    const f = S.fixed.find((x) => x.id === undo.id);
+    if (f && f.skip) delete f.skip[undo.date];
+  } else if (undo.kind === 'fixed') {
+    const f = undo.item;
+    delete f.end;
+    if (!S.fixed.some((x) => x.id === f.id)) S.fixed.push(f);
   }
   undo = null;
   save();
@@ -665,12 +731,34 @@ function desfazer() {
 
 function renderUndo() {
   const bar = el('div', 'toast');
-  bar.appendChild(el('span', '', 'Tarefa excluída.'));
+  const msg =
+    undo.kind === 'fixed-skip'
+      ? 'Ocorrência ocultada.'
+      : undo.kind === 'fixed-end'
+        ? 'Série encerrada.'
+        : 'Tarefa excluída.';
+  bar.appendChild(el('span', '', msg));
   const b = el('button', '', 'Desfazer');
-  b.setAttribute('aria-label', 'Desfazer exclusão');
+  b.setAttribute('aria-label', 'Desfazer');
   b.onclick = desfazer;
   bar.appendChild(b);
   return bar;
+}
+
+function rotuloRegra(f) {
+  const r = f.rule || 'daily';
+  if (r === 'daily') return '🔁 diária';
+  if (r === 'weekdays') return '🔁 dias úteis';
+  if (r === 'monthly') {
+    const md = f.md || parse(f.since).getDate();
+    return '🔁 todo dia ' + md;
+  }
+  if (r === 'yearly') {
+    const md = f.md || parse(f.since).getDate(),
+      mm = f.mm || parse(f.since).getMonth() + 1;
+    return '🔁 ' + String(md).padStart(2, '0') + '/' + String(mm).padStart(2, '0');
+  }
+  return '🔁';
 }
 
 function renderNotifAsk() {
@@ -721,13 +809,14 @@ function pedirNotificacao(forcarPergunta) {
 function rowFixa(f, dn, isT, t) {
   const r = el('div', 'row fix' + (dn ? ' done' : ''));
   const ck = el('button', 'chk', dn ? '✓' : '');
-  ck.setAttribute('aria-label', dn ? 'Desmarcar tarefa fixa' : 'Concluir tarefa fixa');
+  ck.setAttribute('aria-label', dn ? 'Desmarcar tarefa recorrente' : 'Concluir tarefa recorrente');
   if (isT)
     ck.onclick = () => {
       fxSet(f, view, !dn);
       render();
     };
   else ck.disabled = true;
+  const mid = el('div', 'row-mid');
   const tx = el('span', 'txt', f.text);
   tx.dataset.orig = f.text;
   if (isT) {
@@ -739,14 +828,20 @@ function rowFixa(f, dn, isT, t) {
       });
     };
   }
-  r.append(ck, tx);
+  mid.appendChild(tx);
+  mid.appendChild(el('span', 'from', rotuloRegra(f)));
+  r.append(ck, mid);
   if (isT || f.time) r.appendChild(timeCtl(f, isT));
-  r.appendChild(el('span', 'from', '📌 fixa'));
   if (isT) {
-    const d = el('button', 'del', '×');
-    d.setAttribute('aria-label', 'Excluir tarefa fixa');
-    d.onclick = () => apagarFixa(f, t);
-    r.appendChild(d);
+    const skip = el('button', 'del', '×');
+    skip.setAttribute('aria-label', 'Ocultar só esta ocorrência');
+    skip.title = 'Ocultar só este dia (a série continua)';
+    skip.onclick = () => pularOcorrencia(f, view);
+    r.appendChild(skip);
+    const end = el('button', 'link-serie', 'Encerrar série');
+    end.setAttribute('aria-label', 'Encerrar série recorrente');
+    end.onclick = () => encerrarSerie(f, t);
+    r.appendChild(end);
   }
   return r;
 }
@@ -980,6 +1075,38 @@ function renderFiltros() {
 
 function metaNova() {
   const w = el('div', 'meta-nova');
+  const rep = el('div', 'filtro-grupo');
+  rep.appendChild(el('span', 'filtro-lbl', 'Repetir'));
+  RULES.forEach((r) => {
+    const b = el('button', 'pill' + (newRule === r.id ? ' on' : ''), r.nome);
+    if (r.id) b.style.setProperty('--pc', '#5b6abf');
+    b.onclick = () => {
+      newRule = newRule === r.id ? '' : r.id;
+      render();
+    };
+    rep.appendChild(b);
+  });
+  w.appendChild(rep);
+  if (newRule === 'monthly') {
+    w.appendChild(
+      el('p', 'dica-regra', 'Vai repetir todo dia ' + parse(today()).getDate() + ' do mês.'),
+    );
+  } else if (newRule === 'yearly') {
+    const d = parse(today());
+    w.appendChild(
+      el(
+        'p',
+        'dica-regra',
+        'Vai repetir todo ano em ' +
+          String(d.getDate()).padStart(2, '0') +
+          '/' +
+          String(d.getMonth() + 1).padStart(2, '0') +
+          '.',
+      ),
+    );
+  } else if (newRule === 'weekdays') {
+    w.appendChild(el('p', 'dica-regra', 'Aparece de segunda a sexta.'));
+  }
   const prio = el('div', 'filtro-grupo');
   prio.appendChild(el('span', 'filtro-lbl', 'Prioridade'));
   const none = el('button', 'pill' + (!newPrio ? ' on' : ''), '—');
@@ -1126,11 +1253,11 @@ function timeCtl(k, isT) {
 }
 function newCtl() {
   const w = el('span', 'tm');
-  const p = el('button', 'pin' + (newFixed ? ' on' : ''), '📌');
-  p.setAttribute('aria-label', 'Tarefa fixa (repete todo dia)');
-  p.title = 'Tarefa fixa (repete todo dia)';
+  const p = el('button', 'pin' + (newRule ? ' on' : ''), '🔁');
+  p.setAttribute('aria-label', 'Repetir tarefa');
+  p.title = 'Repetir (escolha a regra abaixo)';
   p.onclick = () => {
-    newFixed = !newFixed;
+    newRule = newRule ? '' : 'daily';
     render();
   };
   w.appendChild(p);
@@ -1168,7 +1295,31 @@ function spanDays(k) {
   }
   return out;
 }
-const fxActive = (f, d) => f.since <= d && (!f.end || d < f.end);
+function fxInRange(f, d) {
+  return f.since <= d && (!f.end || d < f.end);
+}
+function fxMatchesRule(f, d) {
+  const rule = f.rule || 'daily',
+    dt = parse(d);
+  if (rule === 'daily') return true;
+  if (rule === 'weekdays') {
+    const wd = dt.getDay();
+    return wd >= 1 && wd <= 5;
+  }
+  if (rule === 'monthly') {
+    const md = f.md || parse(f.since).getDate(),
+      dim = new Date(dt.getFullYear(), dt.getMonth() + 1, 0).getDate();
+    return dt.getDate() === Math.min(md, dim);
+  }
+  if (rule === 'yearly') {
+    const md = f.md || parse(f.since).getDate(),
+      mm = f.mm || parse(f.since).getMonth() + 1;
+    return dt.getMonth() + 1 === mm && dt.getDate() === md;
+  }
+  return true;
+}
+const fxActive = (f, d) =>
+  fxInRange(f, d) && !(f.skip && f.skip[d]) && fxMatchesRule(f, d);
 const fxDone = (f, d) => (S.fixdone[d] || []).includes(f.id);
 function fxSet(f, d, on) {
   const a = S.fixdone[d] || [];
@@ -1180,8 +1331,8 @@ function fxDays(f) {
     t = today();
   let d = f.since,
     n = 0;
-  while (d <= t && n < 400 && (!f.end || d < f.end)) {
-    out.push(d);
+  while (d <= t && n < 800 && (!f.end || d < f.end)) {
+    if (fxActive(f, d)) out.push(d);
     d = addDays(d, 1);
     n++;
   }
@@ -1744,6 +1895,10 @@ document.getElementById('test').onclick = () => {
   } catch (e) {}
 };
 document.getElementById('tema').onclick = () => alternarTema();
+document.getElementById('ajuda-btn').onclick = () => {
+  ajudaAberta = !ajudaAberta;
+  render();
+};
 (() => {
   const bi = document.getElementById('busca');
   if (!bi) return;
@@ -1764,6 +1919,55 @@ document.getElementById('tema').onclick = () => alternarTema();
     }
   };
 })();
+(() => {
+  const imp = document.getElementById('import-json');
+  if (imp)
+    imp.onchange = () => {
+      const f = imp.files && imp.files[0];
+      if (f) importarBackupArquivo(f);
+      imp.value = '';
+    };
+})();
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (emCampoDigitavel(e.target)) {
+    if (e.key === 'Escape' && ajudaAberta) {
+      ajudaAberta = false;
+      render();
+    }
+    return;
+  }
+  if (e.key === '?' || (e.shiftKey && e.key === '/')) {
+    e.preventDefault();
+    ajudaAberta = !ajudaAberta;
+    render();
+    return;
+  }
+  if (e.key === 'Escape' && ajudaAberta) {
+    ajudaAberta = false;
+    render();
+    return;
+  }
+  if (e.key === '/' ) {
+    e.preventDefault();
+    abrirBusca();
+    return;
+  }
+  if (e.key === 'n' || e.key === 'N') {
+    e.preventDefault();
+    focarNovaNota();
+    return;
+  }
+  if (e.key === 'ArrowLeft') {
+    e.preventDefault();
+    trocarDia(-1);
+    return;
+  }
+  if (e.key === 'ArrowRight') {
+    e.preventDefault();
+    trocarDia(1);
+  }
+});
 // Com sincronizacao ligada, o caderno so aparece depois do login.
 if (sync.ligado) {
   const app0 = document.getElementById('app');
@@ -1975,21 +2179,303 @@ function renderTelaConta() {
 
 /** Troca o caderno inteiro pelo que veio da nuvem, sem perder onde o app estava. */
 function adotar(remoto) {
-  if (!remoto || !remoto.secs || !remoto.secs.length) return;
-  S = remoto;
-  S.fixed = S.fixed || [];
-  S.fixdone = S.fixdone || {};
-  S.tasks = Array.isArray(S.tasks) ? S.tasks : [];
-  S.tasks.forEach((k, i) => {
-    if (k.ord == null) k.ord = i;
-    if (k.moves == null) k.moves = 0;
-    if (!k.from) k.from = k.date;
-  });
+  const env = store.desembrulhar(remoto);
+  const dados = env ? env.data : remoto;
+  if (!dados || !dados.secs || !dados.secs.length) return;
+  S = normalizar(dados);
+  updatedAt = (env && env.updatedAt) || new Date().toISOString();
   if (!S.secs.some((x) => x.id === cur)) cur = S.secs[0].id;
-  try {
-    localStorage.setItem(KEY, JSON.stringify(S));
-  } catch (e) {}
+  store.gravar(S);
   render();
+}
+
+function emCampoDigitavel(alvo) {
+  if (!alvo) return false;
+  const t = (alvo.tagName || '').toLowerCase();
+  if (t === 'input' || t === 'textarea' || t === 'select') return true;
+  if (alvo.isContentEditable) return true;
+  return false;
+}
+
+function focarNovaNota() {
+  menu = 'tarefas';
+  busca = '';
+  const bi = document.getElementById('busca');
+  if (bi) bi.value = '';
+  monthMode = false;
+  view = today();
+  render();
+  const i = document.getElementById('nova-nota');
+  if (i) {
+    i.focus();
+    return;
+  }
+}
+
+function trocarDia(delta) {
+  if (menu !== 'tarefas' || busca.trim()) return;
+  monthMode = false;
+  const t = today();
+  let prox = addDays(view, delta);
+  if (prox > t) prox = t;
+  view = prox;
+  mon = view.slice(0, 7);
+  render();
+}
+
+function abrirBusca() {
+  const bi = document.getElementById('busca');
+  if (!bi) return;
+  menu = 'tarefas';
+  bi.focus();
+  bi.select();
+}
+
+function csvEscapar(v) {
+  const s = String(v == null ? '' : v);
+  if (/[",\n;]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+  return s;
+}
+
+function exportarCSV() {
+  const linhas = [
+    ['caderno', 'tipo', 'texto', 'data', 'concluida', 'prioridade', 'etiquetas', 'recorrencia', 'origem', 'migracoes'].join(
+      ',',
+    ),
+  ];
+  S.secs.forEach((s) => {
+    S.tasks
+      .filter((k) => k.sec === s.id)
+      .forEach((k) => {
+        const tags = (k.tags || [])
+          .map((id) => (tagDe(id) || {}).name)
+          .filter(Boolean)
+          .join('|');
+        linhas.push(
+          [
+            csvEscapar(s.name),
+            'nota',
+            csvEscapar(k.text),
+            k.date,
+            k.done ? 'sim' : 'nao',
+            k.prio || '',
+            csvEscapar(tags),
+            '',
+            k.from || k.date,
+            k.moves || 0,
+          ].join(','),
+        );
+      });
+    S.fixed
+      .filter((f) => f.sec === s.id)
+      .forEach((f) => {
+        linhas.push(
+          [
+            csvEscapar(s.name),
+            'recorrente',
+            csvEscapar(f.text),
+            f.since,
+            '',
+            '',
+            '',
+            f.rule || 'daily',
+            f.since,
+            '',
+          ].join(','),
+        );
+      });
+  });
+  store.baixarArquivo(
+    'meu-caderno-' + today() + '.csv',
+    '\uFEFF' + linhas.join('\n'),
+    'text/csv;charset=utf-8',
+  );
+}
+
+function exportarBackup() {
+  store.baixarArquivo(
+    'meu-caderno-backup-' + today() + '.json',
+    store.exportarJSON(S),
+    'application/json',
+  );
+}
+
+function importarBackupArquivo(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const env = store.importarJSON(String(reader.result || ''));
+      if (
+        !confirm(
+          'Isso substitui o caderno atual pelo backup. Continuar?',
+        )
+      )
+        return;
+      S = normalizar(env.data);
+      updatedAt = env.updatedAt || new Date().toISOString();
+      cur = S.secs[0].id;
+      view = today();
+      save();
+      render();
+    } catch (e) {
+      alert(e.message || 'Não foi possível importar o arquivo.');
+    }
+  };
+  reader.readAsText(file);
+}
+
+function exportarPDF() {
+  const t = today();
+  const s = sec();
+  const mine = S.tasks.filter((k) => k.sec === cur && onPage(k, view));
+  const fxs = S.fixed.filter((f) => f.sec === cur && fxActive(f, view));
+  const full = parse(view).toLocaleDateString('pt-BR', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+  let html =
+    '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Meu caderno — ' +
+    full +
+    '</title><style>' +
+    'body{font:14px/1.45 system-ui,sans-serif;color:#222;margin:24px;}' +
+    'h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;font-weight:500;color:#555;margin:0 0 16px}' +
+    '.meta{color:#666;font-size:12px;margin-bottom:18px;border-bottom:2px solid ' +
+    (s.c || '#7a3fb0') +
+    ';padding-bottom:8px;display:inline-block}' +
+    'ul{list-style:none;padding:0;margin:0}li{padding:8px 0;border-bottom:1px solid #eee;display:flex;gap:10px}' +
+    '.chk{width:14px;height:14px;border:1.5px solid ' +
+    (s.c || '#7a3fb0') +
+    ';border-radius:50%;flex:none;margin-top:2px}' +
+    '.chk.on{background:' +
+    (s.c || '#7a3fb0') +
+    '} .done{color:#888;text-decoration:line-through}' +
+    '.tag{font-size:11px;color:' +
+    (s.c || '#7a3fb0') +
+    '} .rodape{margin-top:28px;font-size:11px;color:#888}' +
+    '@media print{body{margin:12mm}}' +
+    '</style></head><body>';
+  html += '<h1>Meu caderno</h1>';
+  html += '<h2>' + full.charAt(0).toUpperCase() + full.slice(1) + '</h2>';
+  html += '<div class="meta">' + s.name + (updatedAt ? ' · backup ' + updatedAt : '') + '</div>';
+  html += '<ul>';
+  fxs.forEach((f) => {
+    const dn = fxDone(f, view);
+    html +=
+      '<li><span class="chk' +
+      (dn ? ' on' : '') +
+      '"></span><span class="' +
+      (dn ? 'done' : '') +
+      '">' +
+      f.text.replace(/</g, '&lt;') +
+      ' <span class="tag">' +
+      rotuloRegra(f) +
+      '</span></span></li>';
+  });
+  mine.forEach((k) => {
+    const dn = k.done && k.date === view;
+    html +=
+      '<li><span class="chk' +
+      (dn ? ' on' : '') +
+      '"></span><span class="' +
+      (dn ? 'done' : '') +
+      '">' +
+      k.text.replace(/</g, '&lt;') +
+      (k.prio ? ' <span class="tag">[' + k.prio + ']</span>' : '') +
+      '</span></li>';
+  });
+  if (!mine.length && !fxs.length) html += '<li>Nenhuma nota neste dia.</li>';
+  html += '</ul><p class="rodape">Exportado em ' + t + ' · Meu caderno</p></body></html>';
+  const w = window.open('', '_blank');
+  if (!w) {
+    alert('Permita pop-ups para exportar o PDF.');
+    return;
+  }
+  w.document.write(html);
+  w.document.close();
+  w.focus();
+  setTimeout(() => {
+    w.print();
+  }, 250);
+}
+
+function renderFerramentas() {
+  const foot = el('div', 'foot dados');
+  const csv = el('button', 'link', 'Exportar CSV');
+  csv.onclick = exportarCSV;
+  const pdf = el('button', 'link', 'Exportar PDF');
+  pdf.onclick = exportarPDF;
+  const bak = el('button', 'link', 'Backup JSON');
+  bak.onclick = exportarBackup;
+  const imp = el('button', 'link', 'Importar JSON');
+  imp.onclick = () => {
+    const i = document.getElementById('import-json');
+    if (i) i.click();
+  };
+  const aj = el('button', 'link', 'Atalhos (?)');
+  aj.onclick = () => {
+    ajudaAberta = true;
+    render();
+  };
+  foot.append(csv, pdf, bak, imp, aj);
+  if (updatedAt) {
+    foot.appendChild(
+      el(
+        'span',
+        'atualizado',
+        ' · v' +
+          store.SCHEMA +
+          ' · ' +
+          new Date(updatedAt).toLocaleString('pt-BR'),
+      ),
+    );
+  }
+  return foot;
+}
+
+function renderAjuda() {
+  const wrap = el('div', 'ajuda-bg');
+  const box = el('div', 'ajuda');
+  box.appendChild(el('h3', '', 'Atalhos de teclado'));
+  const lista = el('ul', 'atalhos');
+  [
+    ['N', 'Foca o campo de nova tarefa'],
+    ['Enter', 'Adiciona a tarefa (no campo)'],
+    ['← / →', 'Troca de dia'],
+    ['/', 'Abre a busca'],
+    ['?', 'Mostra esta lista'],
+    ['Esc', 'Fecha busca ou este painel'],
+  ].forEach(([k, d]) => {
+    const li = el('li');
+    li.appendChild(el('kbd', '', k));
+    li.appendChild(el('span', '', d));
+    lista.appendChild(li);
+  });
+  box.appendChild(lista);
+  box.appendChild(
+    el(
+      'p',
+      'empty',
+      'Os atalhos não disparam enquanto você digita num campo. Dados: objeto versionado (v' +
+        store.SCHEMA +
+        ') com updatedAt; armazenamento isolado em storage.js (localStorage hoje).',
+    ),
+  );
+  const fechar = el('button', 'mig', 'Fechar');
+  fechar.onclick = () => {
+    ajudaAberta = false;
+    render();
+  };
+  box.appendChild(fechar);
+  wrap.onclick = (e) => {
+    if (e.target === wrap) {
+      ajudaAberta = false;
+      render();
+    }
+  };
+  wrap.appendChild(box);
+  return wrap;
 }
 
 sync.observar({
