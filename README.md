@@ -158,9 +158,8 @@ Sem entrar numa conta, tudo fica no `localStorage` do navegador, na chave `cader
 em cada aparelho — então o celular e o computador mostram cadernos diferentes. Entrando,
 o caderno passa a ser o mesmo nos dois.
 
-O app vem com notas de exemplo em 03/12/2026, 02/12/2026, 01/12/2026 e 30/11/2026,
-criadas uma única vez no primeiro acesso, para dar o que ver na migração das pendentes
-e no histórico. Para começar do zero, limpe o armazenamento do site no navegador.
+O app começa vazio, só com as seções **GE** e **JSL**. Para zerar de novo no navegador,
+limpe o armazenamento do site — com a conta logada, o caderno da nuvem volta a valer.
 
 ## Abrir sem instalar nada
 

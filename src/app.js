@@ -57,87 +57,14 @@ function load() {
   if (!S.secs.length) {
     S = {
       secs: [
-        { id: 'pessoal', name: 'Pessoal', c: COLORS[0] },
-        { id: 'trabalho', name: 'Trabalho', c: COLORS[1] },
+        { id: 'pessoal', name: 'GE', c: COLORS[0] },
+        { id: 'trabalho', name: 'JSL', c: COLORS[1] },
       ],
-      tasks: S.tasks || [],
+      tasks: [],
+      fixed: [],
+      fixdone: {},
     };
   }
-  try {
-    if (!localStorage.getItem('caderno:seed3')) {
-      const a = S.secs[0].id,
-        b = (S.secs[1] || S.secs[0]).id,
-        d = '2026-12-03';
-      [
-        [a, 'Comprar pão e café', 0],
-        [a, 'Ligar para o dentista', 1],
-        [b, 'Enviar relatório da semana', 0],
-        [b, 'Revisar proposta do cliente', 0],
-        [b, 'Responder e-mails', 1],
-      ].forEach(([s, t, dn]) =>
-        S.tasks.push({
-          id: uid(),
-          sec: s,
-          text: t,
-          done: !!dn,
-          date: d,
-          from: d,
-        }),
-      );
-      localStorage.setItem('caderno:seed3', '1');
-      save();
-    }
-  } catch (e) {}
-  try {
-    if (!localStorage.getItem('caderno:seed4')) {
-      const d = '2026-12-03';
-      S.tasks.push({
-        id: uid(),
-        sec: S.secs[0].id,
-        text: 'Pagar a conta de internet',
-        done: false,
-        date: d,
-        from: d,
-      });
-      localStorage.setItem('caderno:seed4', '1');
-      save();
-    }
-  } catch (e) {}
-  try {
-    if (!localStorage.getItem('caderno:seed5')) {
-      const a = S.secs[0].id,
-        b = (S.secs[1] || S.secs[0]).id;
-      [
-        ['2026-12-02', a, 'Mercado: frutas e legumes'],
-        ['2026-12-02', b, 'Reunião de alinhamento'],
-        ['2026-12-01', a, 'Academia'],
-        ['2026-12-01', b, 'Fechar planilha de custos'],
-        ['2026-11-30', a, 'Pagar o aluguel'],
-        ['2026-11-30', b, 'Enviar fechamento do mês'],
-      ].forEach(([d, s, x]) =>
-        S.tasks.push({
-          id: uid(),
-          sec: s,
-          text: x,
-          done: true,
-          date: d,
-          from: d,
-        }),
-      );
-      localStorage.setItem('caderno:seed5', '1');
-      save();
-    }
-  } catch (e) {}
-  try {
-    if (!localStorage.getItem('caderno:ren1')) {
-      S.secs.forEach((s) => {
-        if (s.id === 'pessoal') s.name = 'GE';
-        if (s.id === 'trabalho') s.name = 'JSL';
-      });
-      localStorage.setItem('caderno:ren1', '1');
-      save();
-    }
-  } catch (e) {}
   S.fixed = S.fixed || [];
   S.fixdone = S.fixdone || {};
   cur = S.secs[0].id;
