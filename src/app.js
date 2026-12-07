@@ -17,7 +17,12 @@ let S = { secs: [], tasks: [] },
   newTime = '',
   newAlarm = false,
   newText = '',
-  newFixed = false;
+  newFixed = false,
+  editId = null,
+  dragId = null,
+  undo = null,
+  notifAsk = false,
+  notifNegada = false;
 const iso = (d) => {
   const p = (n) => String(n).padStart(2, '0');
   return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
@@ -54,6 +59,9 @@ function load() {
       }
     }
   } catch (e) {}
+  if (!S || typeof S !== 'object') S = { secs: [], tasks: [] };
+  if (!Array.isArray(S.secs)) S.secs = [];
+  if (!Array.isArray(S.tasks)) S.tasks = [];
   if (!S.secs.length) {
     S = {
       secs: [
@@ -65,22 +73,36 @@ function load() {
       fixdone: {},
     };
   }
-  S.fixed = S.fixed || [];
-  S.fixdone = S.fixdone || {};
+  S.fixed = Array.isArray(S.fixed) ? S.fixed : [];
+  S.fixdone = S.fixdone && typeof S.fixdone === 'object' ? S.fixdone : {};
+  S.tasks.forEach((k, i) => {
+    if (k.ord == null) k.ord = i;
+    if (k.moves == null) k.moves = 0;
+    if (!k.from) k.from = k.date;
+  });
   cur = S.secs[0].id;
   view = today();
-  rollover();
 }
-function rollover() {
+function fmtDM(s) {
+  const [, m, d] = s.split('-');
+  return d + '/' + m;
+}
+function migrarParaHoje(k) {
   const t = today();
-  let ch = false;
+  if (!k || k.done || k.date >= t) return;
+  if (!k.from) k.from = k.date;
+  k.moves = (k.moves || 0) + 1;
+  k.date = t;
+  delete k.fired;
+  save();
+}
+function migrarTodasDoDia(d) {
+  const t = today();
   S.tasks.forEach((k) => {
-    if (!k.done && k.date < t) {
-      k.date = t;
-      ch = true;
-    }
+    if (k.sec === cur && !k.done && k.date === d && d < t) migrarParaHoje(k);
   });
-  if (ch) save();
+  save();
+  render();
 }
 const sec = () => S.secs.find((s) => s.id === cur);
 function label(s) {
@@ -288,7 +310,8 @@ function render() {
       .filter((k) => !isDone(k))
       .sort(
         (a, b) =>
-          (fromOf(a) < view ? 0 : 1) - (fromOf(b) < view ? 0 : 1) ||
+          (a.date > view ? 1 : 0) - (b.date > view ? 1 : 0) ||
+          (a.ord || 0) - (b.ord || 0) ||
           (a.time || '99:99').localeCompare(b.time || '99:99'),
       ),
     done = items.filter(isDone),
@@ -296,7 +319,7 @@ function render() {
     fxs = S.fixed.filter((f) => f.sec === cur && fxActive(f, view));
   const fo = view === t ? fxs.filter((f) => !fxDone(f, view)).length : 0,
     fd = fxs.filter((f) => fxDone(f, view)).length,
-    po = open.length - mg + fo,
+    po = open.filter((k) => k.date === view).length + fo,
     dd = done.length + fd;
   c.appendChild(
     el(
@@ -315,115 +338,70 @@ function render() {
     ),
   );
   const isT = view === t,
+    atrasadas = mine.filter((k) => !k.done && k.date === view && view < t),
     box = el('div', 'notes');
+
+  if (atrasadas.length) {
+    const migBar = el('div', 'migbar');
+    migBar.appendChild(
+      el(
+        'span',
+        '',
+        atrasadas.length + ' pendente' + (atrasadas.length === 1 ? '' : 's') + ' neste dia',
+      ),
+    );
+    const todas = el('button', 'mig', 'Migrar todas (' + atrasadas.length + ')');
+    todas.setAttribute('aria-label', 'Migrar todas as pendências para hoje');
+    todas.onclick = () => migrarTodasDoDia(view);
+    migBar.appendChild(todas);
+    c.appendChild(migBar);
+  }
+
+  if (notifAsk) c.appendChild(renderNotifAsk());
+  else if (notifNegada) {
+    const aviso = el(
+      'div',
+      'aviso-notif',
+      'As notificações estão bloqueadas. Os lembretes vão aparecer só aqui no app, com som.',
+    );
+    const ok = el('button', '', 'Entendi');
+    ok.setAttribute('aria-label', 'Fechar aviso de notificações');
+    ok.onclick = () => {
+      notifNegada = false;
+      render();
+    };
+    aviso.appendChild(ok);
+    c.appendChild(aviso);
+  }
+
   fxs.forEach((f) => {
     const dn = fxDone(f, view);
     f.done = dn;
     f.date = view;
-    const r = el('div', 'row fix' + (dn ? ' done' : ''));
-    const ck = el('button', 'chk', dn ? '✓' : '');
-    ck.setAttribute('aria-label', dn ? 'Desmarcar tarefa fixa' : 'Concluir tarefa fixa');
-    if (isT)
-      ck.onclick = () => {
-        fxSet(f, view, !dn);
-        render();
-      };
-    else ck.disabled = true;
-    const tx = el('span', 'txt', f.text);
-    if (isT) {
-      tx.contentEditable = 'true';
-      tx.spellcheck = false;
-      tx.onkeydown = (e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          tx.blur();
-        }
-      };
-      tx.onblur = () => {
-        const v = tx.textContent.trim();
-        if (v) f.text = v;
-        save();
-        render();
-      };
-    }
-    r.append(ck, tx);
-    if (isT || f.time) r.appendChild(timeCtl(f, isT));
-    r.appendChild(el('span', 'from', '📌 fixa'));
-    if (isT) {
-      const d = el('button', 'del', '×');
-      d.setAttribute('aria-label', 'Remover tarefa fixa');
-      d.onclick = () => {
-        if (f.since >= t) S.fixed = S.fixed.filter((x) => x !== f);
-        else f.end = t;
-        save();
-        render();
-      };
-      r.appendChild(d);
-    }
-    box.appendChild(r);
+    box.appendChild(rowFixa(f, dn, isT, t));
   });
-  [...open, ...done].forEach((k) => {
-    const mig = k.date > view,
-      dn = k.done && !mig;
-    const r = el('div', 'row' + (dn ? ' done' : ''));
-    const ck = el('button', 'chk', dn ? '✓' : '');
-    ck.setAttribute('aria-label', dn ? 'Desmarcar nota' : 'Concluir nota');
-    if (isT)
-      ck.onclick = () => {
-        k.done = !k.done;
-        save();
-        render();
-      };
-    else ck.disabled = true;
-    const tx = el('span', 'txt', k.text);
-    if (isT) {
-      tx.contentEditable = 'true';
-      tx.spellcheck = false;
-      tx.onkeydown = (e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          tx.blur();
-        }
-      };
-      tx.onblur = () => {
-        const v = tx.textContent.trim();
-        if (!v) {
-          S.tasks = S.tasks.filter((x) => x !== k);
-        } else k.text = v;
-        save();
-        render();
-      };
-    }
-    r.append(ck, tx);
-    if (isT || k.time) r.appendChild(timeCtl(k, isT));
-    if (!dn && k.from && k.from < view) {
-      const [, m, d] = k.from.split('-');
-      r.appendChild(el('span', 'from', 'de ' + d + '/' + m));
-    }
-    if (mig) r.appendChild(el('span', 'from', '→ dia seguinte'));
-    if (isT) {
-      const d = el('button', 'del', '×');
-      d.setAttribute('aria-label', 'Apagar nota');
-      d.onclick = () => {
-        S.tasks = S.tasks.filter((x) => x !== k);
-        save();
-        render();
-      };
-      r.appendChild(d);
-    }
-    box.appendChild(r);
-  });
+
+  open.forEach((k) => box.appendChild(rowNota(k, isT, t)));
+  done.forEach((k) => box.appendChild(rowNota(k, isT, t)));
+
   if (!items.length && !fxs.length && !isT)
-    box.appendChild(el('p', 'empty', 'Nenhuma nota nesta página.'));
+    box.appendChild(
+      el(
+        'p',
+        'empty',
+        'Nenhuma nota neste dia. Volte a Hoje para escrever, ou migre pendências antigas.',
+      ),
+    );
   if (isT) {
     const a = el('div', 'addrow');
     a.appendChild(el('span', 'dot'));
     const i = el('input');
     i.placeholder = newFixed
       ? 'Tarefa fixa (repete todo dia)…'
-      : items.length
+      : items.length || fxs.length
         ? 'Adicionar nota…'
-        : 'Clique aqui e comece a escrever…';
+        : 'Escreva a primeira nota do dia…';
+    i.setAttribute('aria-label', 'Nova nota');
     i.maxLength = 300;
     i.value = newText;
     i.oninput = () => {
@@ -439,6 +417,8 @@ function render() {
         done: false,
         date: t,
         from: t,
+        moves: 0,
+        ord: Date.now(),
       };
       if (newTime) {
         nk.time = newTime;
@@ -458,6 +438,7 @@ function render() {
         S.fixed.push(fx);
       } else S.tasks.push(nk);
       newFixed = false;
+      if (nk.alarm) pedirNotificacao(true);
       save();
       render();
       document.querySelector('.addrow input').focus();
@@ -468,8 +449,11 @@ function render() {
     a.appendChild(i);
     a.appendChild(newCtl());
     box.appendChild(a);
+    if (!items.length && !fxs.length)
+      box.appendChild(el('p', 'empty', 'Nenhuma nota ainda. Escreva acima e aperte Enter.'));
   }
   c.appendChild(box);
+  if (undo) c.appendChild(renderUndo());
   if (confirmDel && S.secs.length > 1) {
     const n = mine.length,
       bar = el('div', 'confirm');
@@ -508,6 +492,267 @@ const nowHM = () => {
     p = (n) => String(n).padStart(2, '0');
   return p(d.getHours()) + ':' + p(d.getMinutes());
 };
+
+function etiquetaMigrada(k) {
+  if (!k.from || !(k.moves > 0 || k.from < k.date)) return null;
+  let t = 'Migrada de ' + fmtDM(k.from);
+  if (k.moves > 1) t += ' · ' + k.moves + '×';
+  return t;
+}
+
+function iniciarEdicao(elTxt, onSave) {
+  elTxt.contentEditable = 'true';
+  elTxt.spellcheck = false;
+  elTxt.focus();
+  try {
+    const r = document.createRange();
+    r.selectNodeContents(elTxt);
+    const s = getSelection();
+    s.removeAllRanges();
+    s.addRange(r);
+  } catch (e) {}
+  const fim = () => {
+    elTxt.contentEditable = 'false';
+    elTxt.onkeydown = null;
+    elTxt.onblur = null;
+    onSave(elTxt.textContent.trim());
+  };
+  elTxt.onkeydown = (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      fim();
+    }
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      elTxt.textContent = elTxt.dataset.orig || '';
+      fim();
+    }
+  };
+  elTxt.onblur = fim;
+}
+
+function apagarNota(k) {
+  S.tasks = S.tasks.filter((x) => x !== k);
+  save();
+  if (undo && undo.timer) clearTimeout(undo.timer);
+  undo = {
+    kind: 'task',
+    item: k,
+    timer: setTimeout(() => {
+      undo = null;
+      render();
+    }, 6000),
+  };
+  render();
+}
+
+function apagarFixa(f, t) {
+  const copia = { ...f };
+  if (f.since >= t) S.fixed = S.fixed.filter((x) => x !== f);
+  else f.end = t;
+  save();
+  if (undo && undo.timer) clearTimeout(undo.timer);
+  undo = {
+    kind: 'fixed',
+    item: copia,
+    timer: setTimeout(() => {
+      undo = null;
+      render();
+    }, 6000),
+  };
+  render();
+}
+
+function desfazer() {
+  if (!undo) return;
+  clearTimeout(undo.timer);
+  if (undo.kind === 'task') S.tasks.push(undo.item);
+  else if (undo.kind === 'fixed') {
+    const f = undo.item;
+    delete f.end;
+    if (!S.fixed.some((x) => x.id === f.id)) S.fixed.push(f);
+    else {
+      const cur = S.fixed.find((x) => x.id === f.id);
+      if (cur) delete cur.end;
+    }
+  }
+  undo = null;
+  save();
+  render();
+}
+
+function renderUndo() {
+  const bar = el('div', 'toast');
+  bar.appendChild(el('span', '', 'Tarefa excluída.'));
+  const b = el('button', '', 'Desfazer');
+  b.setAttribute('aria-label', 'Desfazer exclusão');
+  b.onclick = desfazer;
+  bar.appendChild(b);
+  return bar;
+}
+
+function renderNotifAsk() {
+  const bar = el('div', 'aviso-notif');
+  bar.appendChild(
+    el('span', '', 'Para avisar no horário certo, o app precisa de permissão de notificação.'),
+  );
+  const sim = el('button', 'mig', 'Permitir notificações');
+  sim.setAttribute('aria-label', 'Permitir notificações');
+  sim.onclick = () => {
+    notifAsk = false;
+    try {
+      Notification.requestPermission().then((p) => {
+        if (p === 'denied') notifNegada = true;
+        render();
+      });
+    } catch (e) {
+      notifNegada = true;
+      render();
+    }
+  };
+  const nao = el('button', '', 'Agora não');
+  nao.setAttribute('aria-label', 'Agora não permitir notificações');
+  nao.onclick = () => {
+    notifAsk = false;
+    render();
+  };
+  bar.append(sim, nao);
+  return bar;
+}
+
+function pedirNotificacao(forcarPergunta) {
+  try {
+    if (!('Notification' in window)) return;
+    if (Notification.permission === 'granted') return;
+    if (Notification.permission === 'denied') {
+      notifNegada = true;
+      if (forcarPergunta) render();
+      return;
+    }
+    if (forcarPergunta || Notification.permission === 'default') {
+      notifAsk = true;
+      render();
+    }
+  } catch (e) {}
+}
+
+function rowFixa(f, dn, isT, t) {
+  const r = el('div', 'row fix' + (dn ? ' done' : ''));
+  const ck = el('button', 'chk', dn ? '✓' : '');
+  ck.setAttribute('aria-label', dn ? 'Desmarcar tarefa fixa' : 'Concluir tarefa fixa');
+  if (isT)
+    ck.onclick = () => {
+      fxSet(f, view, !dn);
+      render();
+    };
+  else ck.disabled = true;
+  const tx = el('span', 'txt', f.text);
+  tx.dataset.orig = f.text;
+  if (isT) {
+    tx.ondblclick = () => {
+      iniciarEdicao(tx, (v) => {
+        if (v) f.text = v;
+        save();
+        render();
+      });
+    };
+  }
+  r.append(ck, tx);
+  if (isT || f.time) r.appendChild(timeCtl(f, isT));
+  r.appendChild(el('span', 'from', '📌 fixa'));
+  if (isT) {
+    const d = el('button', 'del', '×');
+    d.setAttribute('aria-label', 'Excluir tarefa fixa');
+    d.onclick = () => apagarFixa(f, t);
+    r.appendChild(d);
+  }
+  return r;
+}
+
+function rowNota(k, isT, t) {
+  const mig = k.date > view,
+    dn = k.done && !mig,
+    atrasada = !k.done && k.date === view && view < t,
+    editavel = (isT || atrasada) && !mig;
+  const r = el('div', 'row' + (dn ? ' done' : '') + (dragId === k.id ? ' dragging' : ''));
+  if (editavel && !dn) {
+    r.draggable = true;
+    r.ondragstart = (e) => {
+      dragId = k.id;
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', k.id);
+      r.classList.add('dragging');
+    };
+    r.ondragend = () => {
+      dragId = null;
+      render();
+    };
+    r.ondragover = (e) => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+    };
+    r.ondrop = (e) => {
+      e.preventDefault();
+      const id = e.dataTransfer.getData('text/plain') || dragId;
+      if (!id || id === k.id) return;
+      const a = S.tasks.find((x) => x.id === id);
+      if (!a || a.sec !== cur) return;
+      const oa = a.ord || 0,
+        ob = k.ord || 0;
+      a.ord = ob;
+      k.ord = oa;
+      dragId = null;
+      save();
+      render();
+    };
+  }
+  const ck = el('button', 'chk', dn ? '✓' : '');
+  ck.setAttribute('aria-label', dn ? 'Desmarcar nota' : 'Concluir nota');
+  if (editavel)
+    ck.onclick = () => {
+      k.done = !k.done;
+      save();
+      render();
+    };
+  else ck.disabled = true;
+  const tx = el('span', 'txt', k.text);
+  tx.dataset.orig = k.text;
+  if (editavel && !dn) {
+    tx.title = 'Clique duas vezes para editar';
+    tx.ondblclick = () => {
+      iniciarEdicao(tx, (v) => {
+        if (!v) apagarNota(k);
+        else {
+          k.text = v;
+          save();
+          render();
+        }
+      });
+    };
+  }
+  r.append(ck, tx);
+  if (editavel || k.time) r.appendChild(timeCtl(k, editavel));
+  const et = etiquetaMigrada(k);
+  if (!dn && et && (k.from < view || k.moves > 0)) r.appendChild(el('span', 'from', et));
+  if (mig) r.appendChild(el('span', 'from', '→ dia seguinte'));
+  if (atrasada) {
+    const m = el('button', 'mig', 'Migrar para hoje');
+    m.setAttribute('aria-label', 'Migrar para hoje');
+    m.onclick = () => {
+      migrarParaHoje(k);
+      render();
+    };
+    r.appendChild(m);
+  }
+  if (editavel) {
+    const d = el('button', 'del', '×');
+    d.setAttribute('aria-label', 'Excluir nota');
+    d.onclick = () => apagarNota(k);
+    r.appendChild(d);
+  }
+  return r;
+}
+
 let ac = null;
 function wake() {
   try {
@@ -539,10 +784,7 @@ function beep() {
   } catch (e) {}
 }
 function askNotif() {
-  try {
-    if ('Notification' in window && Notification.permission === 'default')
-      Notification.requestPermission();
-  } catch (e) {}
+  pedirNotificacao(true);
 }
 function setTime(k, v) {
   k.time = v || undefined;
@@ -562,8 +804,8 @@ function setAlarm(k, on) {
 }
 function mkBell(on, fn) {
   const b = el('button', 'bell' + (on ? ' on' : ''), on ? '🔔' : '🔕');
-  b.setAttribute('aria-label', on ? 'Desativar alarme' : 'Ativar alarme');
-  b.title = on ? 'Alarme ligado' : 'Alarme desligado';
+  b.setAttribute('aria-label', on ? 'Desativar lembrete' : 'Ativar lembrete');
+  b.title = on ? 'Lembrete ligado' : 'Lembrete desligado';
   b.onclick = fn;
   return b;
 }
@@ -988,13 +1230,18 @@ function checkAlarms() {
   if (hit) {
     save();
     beep();
+    if ('Notification' in window && Notification.permission === 'denied') notifNegada = true;
     render();
   }
 }
 let last = today();
 document.getElementById('test').onclick = () => {
-  askNotif();
+  pedirNotificacao(true);
   beep();
+  try {
+    if ('Notification' in window && Notification.permission === 'granted')
+      new Notification('Meu caderno', { body: 'Som e notificação de teste.' });
+  } catch (e) {}
 };
 // Com sincronizacao ligada, o caderno so aparece depois do login.
 if (sync.ligado) {
@@ -1211,11 +1458,16 @@ function adotar(remoto) {
   S = remoto;
   S.fixed = S.fixed || [];
   S.fixdone = S.fixdone || {};
+  S.tasks = Array.isArray(S.tasks) ? S.tasks : [];
+  S.tasks.forEach((k, i) => {
+    if (k.ord == null) k.ord = i;
+    if (k.moves == null) k.moves = 0;
+    if (!k.from) k.from = k.date;
+  });
   if (!S.secs.some((x) => x.id === cur)) cur = S.secs[0].id;
   try {
     localStorage.setItem(KEY, JSON.stringify(S));
   } catch (e) {}
-  rollover();
   render();
 }
 
@@ -1246,9 +1498,9 @@ function tick() {
   if (today() !== last) {
     const was = view === last;
     last = today();
-    rollover();
     if (was) view = last;
     render();
+    checkAlarms();
   }
 }
 document.addEventListener('visibilitychange', () => {

@@ -127,6 +127,18 @@ button:focus-visible,input:focus-visible,[contenteditable]:focus-visible{outline
 .bar .v{color:var(--ink);font-weight:600;width:28px;text-align:right}
 .tm .pin{opacity:.4}
 .tm .pin.on{opacity:1}
+.migbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:12px 0 4px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--side);font-size:14px}
+.migbar span{flex:1 1 160px;color:var(--ink)}
+.mig{border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:8px;padding:6px 12px;font:inherit;font-size:13px;font-weight:600;white-space:nowrap}
+.mig:hover{filter:brightness(1.05)}
+.aviso-notif{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0;padding:10px 12px;border-radius:10px;border:1px solid color-mix(in srgb,var(--accent) 40%,var(--line));background:color-mix(in srgb,var(--accent) 12%,var(--sheet));font-size:13.5px}
+.aviso-notif span{flex:1 1 200px}
+.aviso-notif button{border:1px solid var(--line);background:var(--sheet);border-radius:8px;padding:6px 12px;font:inherit;font-size:13px}
+.toast{position:sticky;bottom:12px;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;padding:12px 14px;border-radius:10px;background:#272530;color:#fff;font-size:14px;box-shadow:0 10px 28px #00000040}
+.toast button{border:0;background:none;color:#cbb7f0;font:inherit;font-weight:700;text-decoration:underline;padding:0}
+.row.dragging{opacity:.45}
+.row[draggable="true"]{cursor:grab}
+.row[draggable="true"]:active{cursor:grabbing}
 @media (max-width:640px){
  .body{flex-direction:column}
  .pages{width:100%;display:flex;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:0}
