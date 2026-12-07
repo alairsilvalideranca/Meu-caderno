@@ -86,6 +86,9 @@ enquanto você digita num campo.
 Armazenamento isolado em `src/storage.js` (localStorage; a versão web já sincroniza via
 Supabase).
 
+**Instalar no Android (Chrome):** abra o site no Chrome → menu **⋮** → **Instalar app**
+(ou **Adicionar à tela inicial**). O app é um PWA (manifest + service worker).
+
 **Mês inteiro**
 
 O primeiro item da barra de páginas, **📅 Mês inteiro**, troca a área principal pelo

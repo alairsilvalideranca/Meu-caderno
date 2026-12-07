@@ -2010,7 +2010,50 @@ let etapaEntrada = 'email',
   entradaEmail = '',
   entradaAviso = '',
   entradaOcupado = false,
-  formasDeEntrar = { google: false, email: true };
+  formasDeEntrar = { google: false, email: true },
+  deferredInstall = null,
+  instalavel = false,
+  jaInstalado =
+    (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+    window.navigator.standalone === true;
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstall = e;
+  instalavel = true;
+  try {
+    renderTelaConta();
+  } catch (err) {}
+});
+window.addEventListener('appinstalled', () => {
+  deferredInstall = null;
+  instalavel = false;
+  jaInstalado = true;
+  try {
+    renderTelaConta();
+  } catch (err) {}
+});
+
+async function pedirInstalacao() {
+  if (!deferredInstall) return false;
+  deferredInstall.prompt();
+  const escolha = await deferredInstall.userChoice;
+  deferredInstall = null;
+  instalavel = false;
+  if (escolha && escolha.outcome === 'accepted') jaInstalado = true;
+  renderTelaConta();
+  return escolha && escolha.outcome === 'accepted';
+}
+
+function registrarPWA() {
+  if (!('serviceWorker' in navigator)) return;
+  const base = import.meta.env.BASE_URL || '/';
+  const sw = (base.endsWith('/') ? base : base + '/') + 'sw.js';
+  const go = () => navigator.serviceWorker.register(sw).catch(() => {});
+  if (document.readyState === 'complete') go();
+  else window.addEventListener('load', go);
+}
+registrarPWA();
 
 function nomeDaConta(u) {
   if (!u) return '';
@@ -2064,6 +2107,25 @@ function renderEntrada() {
   cartao.appendChild(
     el('p', 'sub', 'Entre com sua conta para abrir o caderno. Sem login não dá para usar.'),
   );
+
+  if (!jaInstalado) {
+    if (instalavel && deferredInstall) {
+      const inst = el('button', 'botao', 'Instalar no celular');
+      inst.onclick = () => pedirInstalacao();
+      cartao.appendChild(inst);
+      cartao.appendChild(
+        el('p', 'dica', 'Ou no Chrome: menu ⋮ → Instalar app / Adicionar à tela inicial.'),
+      );
+    } else {
+      cartao.appendChild(
+        el(
+          'p',
+          'dica',
+          'Para instalar no Android: abra neste Chrome → menu ⋮ → Instalar app (ou Adicionar à tela inicial).',
+        ),
+      );
+    }
+  }
 
   if (formasDeEntrar.google) {
     const g = el('button', 'botao claro', 'Entrar com o Google');
