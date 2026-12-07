@@ -1036,6 +1036,13 @@ function nomeDaConta(u) {
   );
 }
 
+function iniciais(nome) {
+  const p = (nome || '').trim().split(/\s+/).filter(Boolean);
+  if (!p.length) return '?';
+  if (p.length === 1) return p[0].slice(0, 2).toUpperCase();
+  return (p[0][0] + p[p.length - 1][0]).toUpperCase();
+}
+
 function precisaEntrar() {
   return sync.ligado && !sync.quem();
 }
@@ -1173,18 +1180,17 @@ function renderConta() {
   const u = sync.quem();
   if (!u) return;
 
-  const quem = el('span', 'quem', nomeDaConta(u));
-  quem.title = u.email || '';
-  box.appendChild(quem);
+  const nome = nomeDaConta(u);
+  const av = el('span', 'avatar', iniciais(nome));
+  av.title =
+    (u.email || nome) + (RECADO[sync.comoEsta()] ? ' · ' + RECADO[sync.comoEsta()] : '');
+  box.appendChild(av);
 
-  const recado = RECADO[sync.comoEsta()];
-  if (recado) {
-    box.appendChild(
-      el('span', 'estado' + (sync.comoEsta() === 'erro' ? ' ruim' : ''), recado),
-    );
+  if (sync.comoEsta() === 'erro') {
+    box.appendChild(el('span', 'estado ruim', RECADO.erro));
   }
 
-  const sair = el('button', 'link', 'Sair');
+  const sair = el('button', 'btn-sair', 'Sair');
   sair.onclick = () => sync.sair();
   box.appendChild(sair);
 }
