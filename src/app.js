@@ -205,6 +205,14 @@ function el(tag, cls, txt) {
   return e;
 }
 function render() {
+  // Com sincronização, o caderno só monta depois do login.
+  if (sync.ligado && !sync.quem()) {
+    const app = document.getElementById('app');
+    const entrada = document.getElementById('entrada');
+    if (app) app.hidden = true;
+    if (entrada) entrada.hidden = false;
+    return;
+  }
   renderRing();
   renderMenu();
   if (menu === 'dash') {
@@ -1969,16 +1977,23 @@ document.addEventListener('keydown', (e) => {
   }
 });
 // Com sincronizacao ligada, o caderno so aparece depois do login.
-if (sync.ligado) {
+(() => {
   const app0 = document.getElementById('app');
   const entrada0 = document.getElementById('entrada');
-  if (app0) app0.hidden = true;
-  if (entrada0) entrada0.hidden = false;
-}
+  if (sync.ligado) {
+    if (app0) app0.hidden = true;
+    if (entrada0) entrada0.hidden = false;
+  } else {
+    if (app0) app0.hidden = false;
+    if (entrada0) entrada0.hidden = true;
+  }
+})();
 
 load();
-render();
-checkAlarms();
+if (!sync.ligado || sync.quem()) {
+  render();
+  checkAlarms();
+}
 
 // --- conta e sincronizacao entre aparelhos ---
 
@@ -2046,7 +2061,9 @@ function renderEntrada() {
     return;
   }
 
-  cartao.appendChild(el('p', 'sub', 'Entre para ver suas notas neste aparelho e no outro.'));
+  cartao.appendChild(
+    el('p', 'sub', 'Entre com sua conta para abrir o caderno. Sem login não dá para usar.'),
+  );
 
   if (formasDeEntrar.google) {
     const g = el('button', 'botao claro', 'Entrar com o Google');
@@ -2174,6 +2191,8 @@ function renderTelaConta() {
   } else {
     mostrarApp(true);
     renderConta();
+    render();
+    checkAlarms();
   }
 }
 
