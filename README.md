@@ -1,7 +1,7 @@
 # Meu caderno
 
 Caderno de notas diárias no estilo OneNote: seções em abas coloridas, uma página por
-dia e o que fica pendente passando sozinho para o dia seguinte.
+dia, migração manual de pendentes, prioridades, etiquetas e painel mensal.
 
 Este repositório é a cópia fiel do `Meu caderno.html` original. O CSS e o JavaScript
 são os mesmos; o que mudou foi só a organização em arquivos, para dar servidor de
@@ -39,12 +39,17 @@ ou quantas passaram por ali. Dias anteriores ficam só para consulta.
 - O **×** apaga a nota.
 - O cabeçalho da página mostra o resumo do dia: pendentes, migradas e concluídas.
 
-**Migração automática das pendentes**
+**Migração manual das pendentes**
 
-O que não foi concluído aparece na página do dia seguinte, no início da lista, com a
-data de origem em cor, como `de 03/12`. Na página do dia em que foi escrita, e nos dias
-por onde passou, a mesma nota continua visível com a marca `→ dia seguinte`, ali só
-para consulta. Ela risca apenas no dia em que for concluída.
+Pendentes de dias anteriores não passam sozinhas. Em cada dia atrasado há **Migrar para
+hoje** na nota e **Migrar todas** no topo. A nota guarda a data de origem e quantas
+vezes foi adiada. Dá para desfazer a última exclusão ou migração pelo toast.
+
+**Prioridade e etiquetas**
+
+Cada nota pode ter prioridade alta, média ou baixa (marcador colorido à esquerda; clique
+para ciclar) e etiquetas coloridas que você cria. Acima da lista há filtros por
+prioridade e por etiqueta.
 
 **Horário e alarme**
 
@@ -81,19 +86,20 @@ ela passa a se repetir todo dia, na aba em que foi criada.
 **Mês inteiro**
 
 O primeiro item da barra de páginas, **📅 Mês inteiro**, troca a área principal pelo
-calendário do mês da aba selecionada, de domingo a sábado. Cada dia mostra ● pendentes,
-→ migradas e ✓ concluídas; hoje fica com borda colorida e o dia aberto fica destacado.
-As setas ‹ › trocam de mês, os dias futuros ficam apagados e tocar num dia abre a
-página dele.
+calendário do mês da aba selecionada. Cada dia mostra o contador de pendentes; hoje
+fica em destaque. As setas ‹ › trocam de mês; tocar num dia abre a página. No celular a
+grade cabe na tela, sem rolagem lateral.
 
 **Dash**
 
-Três cartões com adicionados, concluídos e ainda pendentes no mês, e depois cada aba
-separada, com o total de pendentes ao lado do nome e barras de adicionados e
-concluídos. As setas ‹ › trocam de mês.
+Taxa de conclusão do mês, concluídas por semana (gráfico SVG), lista **Mais adiadas**
+(notas migradas várias vezes) e filtro por caderno ou todos juntos. As setas ‹ › trocam
+de mês.
 
-"Adicionados" conta as notas criadas no mês, "concluídos" as finalizadas no mês. Cada
-tarefa fixa conta 1 por dia.
+**Tema e busca**
+
+O botão de sol/lua no cabeçalho alterna claro e escuro e lembra a escolha. O campo
+**Buscar…** procura texto em todos os dias do caderno aberto.
 
 ## Sincronizar entre o celular e o computador
 

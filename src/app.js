@@ -1,7 +1,14 @@
 import * as sync from './sync.js';
 
 const KEY = 'caderno:v2',
-  COLORS = ['#7a3fb0', '#2b7cd3', '#1f9d6b', '#d9822b', '#c2416b'];
+  THEME_KEY = 'caderno:tema',
+  COLORS = ['#7a3fb0', '#2b7cd3', '#1f9d6b', '#d9822b', '#c2416b'],
+  TAG_COLORS = ['#7a3fb0', '#2b7cd3', '#1f9d6b', '#d9822b', '#c2416b', '#5b6abf'],
+  PRIOS = [
+    { id: 'alta', nome: 'Alta', c: '#c62f2f' },
+    { id: 'media', nome: 'Média', c: '#d9822b' },
+    { id: 'baixa', nome: 'Baixa', c: '#2b7cd3' },
+  ];
 let S = { secs: [], tasks: [] },
   cur = null,
   view = null,
@@ -18,11 +25,19 @@ let S = { secs: [], tasks: [] },
   newAlarm = false,
   newText = '',
   newFixed = false,
+  newPrio = '',
+  newTags = [],
   editId = null,
   dragId = null,
   undo = null,
   notifAsk = false,
-  notifNegada = false;
+  notifNegada = false,
+  filterPrio = '',
+  filterTag = '',
+  busca = '',
+  dashScope = 'all',
+  novaTag = false,
+  novaTagNome = '';
 const iso = (d) => {
   const p = (n) => String(n).padStart(2, '0');
   return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
@@ -75,13 +90,63 @@ function load() {
   }
   S.fixed = Array.isArray(S.fixed) ? S.fixed : [];
   S.fixdone = S.fixdone && typeof S.fixdone === 'object' ? S.fixdone : {};
+  S.tags = Array.isArray(S.tags) ? S.tags : [];
   S.tasks.forEach((k, i) => {
     if (k.ord == null) k.ord = i;
     if (k.moves == null) k.moves = 0;
     if (!k.from) k.from = k.date;
+    if (!Array.isArray(k.tags)) k.tags = [];
   });
   cur = S.secs[0].id;
   view = today();
+  aplicarTema(lerTema());
+}
+function lerTema() {
+  try {
+    return localStorage.getItem(THEME_KEY) || '';
+  } catch (e) {
+    return '';
+  }
+}
+function aplicarTema(t) {
+  const root = document.documentElement;
+  if (t === 'dark' || t === 'light') root.setAttribute('data-theme', t);
+  else root.removeAttribute('data-theme');
+}
+function alternarTema() {
+  const cur = document.documentElement.getAttribute('data-theme');
+  const pref =
+    window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+      ? 'dark'
+      : 'light';
+  const atual = cur || pref;
+  const prox = atual === 'dark' ? 'light' : 'dark';
+  try {
+    localStorage.setItem(THEME_KEY, prox);
+  } catch (e) {}
+  aplicarTema(prox);
+  render();
+}
+function prioDe(id) {
+  return PRIOS.find((p) => p.id === id);
+}
+function tagDe(id) {
+  return (S.tags || []).find((t) => t.id === id);
+}
+function passaFiltro(k) {
+  if (filterPrio && k.prio !== filterPrio) return false;
+  if (filterTag && !(k.tags || []).includes(filterTag)) return false;
+  return true;
+}
+function criarTag(nome) {
+  const n = (nome || '').trim();
+  if (!n) return null;
+  const existe = S.tags.find((t) => t.name.toLowerCase() === n.toLowerCase());
+  if (existe) return existe.id;
+  const id = uid();
+  S.tags.push({ id, name: n, c: TAG_COLORS[S.tags.length % TAG_COLORS.length] });
+  save();
+  return id;
 }
 function fmtDM(s) {
   const [, m, d] = s.split('-');
@@ -127,6 +192,10 @@ function render() {
   renderMenu();
   if (menu === 'dash') {
     renderDash();
+    return;
+  }
+  if (busca.trim()) {
+    renderBusca();
     return;
   }
   const s = sec(),
@@ -337,6 +406,10 @@ function render() {
         (dd === 1 ? '' : 's'),
     ),
   );
+  c.appendChild(renderFiltros());
+  const openF = open.filter(passaFiltro),
+    doneF = done.filter(passaFiltro),
+    filtroAtivo = !!(filterPrio || filterTag);
   const isT = view === t,
     atrasadas = mine.filter((k) => !k.done && k.date === view && view < t),
     box = el('div', 'notes');
@@ -374,15 +447,17 @@ function render() {
     c.appendChild(aviso);
   }
 
-  fxs.forEach((f) => {
-    const dn = fxDone(f, view);
-    f.done = dn;
-    f.date = view;
-    box.appendChild(rowFixa(f, dn, isT, t));
-  });
+  if (!filtroAtivo) {
+    fxs.forEach((f) => {
+      const dn = fxDone(f, view);
+      f.done = dn;
+      f.date = view;
+      box.appendChild(rowFixa(f, dn, isT, t));
+    });
+  }
 
-  open.forEach((k) => box.appendChild(rowNota(k, isT, t)));
-  done.forEach((k) => box.appendChild(rowNota(k, isT, t)));
+  openF.forEach((k) => box.appendChild(rowNota(k, isT, t)));
+  doneF.forEach((k) => box.appendChild(rowNota(k, isT, t)));
 
   if (!items.length && !fxs.length && !isT)
     box.appendChild(
@@ -392,6 +467,8 @@ function render() {
         'Nenhuma nota neste dia. Volte a Hoje para escrever, ou migre pendências antigas.',
       ),
     );
+  else if (filtroAtivo && !openF.length && !doneF.length)
+    box.appendChild(el('p', 'empty', 'Nenhuma nota com estes filtros neste dia.'));
   if (isT) {
     const a = el('div', 'addrow');
     a.appendChild(el('span', 'dot'));
@@ -419,7 +496,9 @@ function render() {
         from: t,
         moves: 0,
         ord: Date.now(),
+        tags: [...newTags],
       };
+      if (newPrio) nk.prio = newPrio;
       if (newTime) {
         nk.time = newTime;
         nk.alarm = newAlarm;
@@ -428,6 +507,8 @@ function render() {
       newTime = '';
       newAlarm = false;
       newText = '';
+      newPrio = '';
+      newTags = [];
       if (newFixed) {
         const fx = { id: nk.id, sec: cur, text: v, since: t };
         if (nk.time) {
@@ -449,6 +530,7 @@ function render() {
     a.appendChild(i);
     a.appendChild(newCtl());
     box.appendChild(a);
+    box.appendChild(metaNova());
     if (!items.length && !fxs.length)
       box.appendChild(el('p', 'empty', 'Nenhuma nota ainda. Escreva acima e aperte Enter.'));
   }
@@ -669,6 +751,12 @@ function rowFixa(f, dn, isT, t) {
   return r;
 }
 
+function cicloPrio(atual) {
+  const seq = ['', 'alta', 'media', 'baixa'];
+  const i = seq.indexOf(atual || '');
+  return seq[(i + 1) % seq.length];
+}
+
 function rowNota(k, isT, t) {
   const mig = k.date > view,
     dn = k.done && !mig,
@@ -706,6 +794,23 @@ function rowNota(k, isT, t) {
       render();
     };
   }
+  const mark = el('button', 'prio-mark' + (k.prio ? ' p-' + k.prio : ''));
+  const pn = prioDe(k.prio);
+  mark.title = pn ? 'Prioridade ' + pn.nome : 'Sem prioridade';
+  mark.setAttribute(
+    'aria-label',
+    pn ? 'Prioridade ' + pn.nome + '. Clique para alterar' : 'Definir prioridade',
+  );
+  if (editavel)
+    mark.onclick = (e) => {
+      e.stopPropagation();
+      const n = cicloPrio(k.prio);
+      if (n) k.prio = n;
+      else delete k.prio;
+      save();
+      render();
+    };
+  else mark.disabled = true;
   const ck = el('button', 'chk', dn ? '✓' : '');
   ck.setAttribute('aria-label', dn ? 'Desmarcar nota' : 'Concluir nota');
   if (editavel)
@@ -715,6 +820,7 @@ function rowNota(k, isT, t) {
       render();
     };
   else ck.disabled = true;
+  const mid = el('div', 'row-mid');
   const tx = el('span', 'txt', k.text);
   tx.dataset.orig = k.text;
   if (editavel && !dn) {
@@ -730,7 +836,45 @@ function rowNota(k, isT, t) {
       });
     };
   }
-  r.append(ck, tx);
+  mid.appendChild(tx);
+  const chips = el('div', 'tag-chips');
+  (k.tags || []).forEach((tid) => {
+    const tg = tagDe(tid);
+    if (!tg) return;
+    const ch = el('span', 'tag-chip', tg.name);
+    ch.style.setProperty('--tc', tg.c);
+    chips.appendChild(ch);
+  });
+  if (editavel && S.tags.length) {
+    const tog = el('button', 'tag-add', '＋');
+    tog.setAttribute('aria-label', 'Etiquetas da nota');
+    tog.title = 'Etiquetas';
+    tog.onclick = (e) => {
+      e.stopPropagation();
+      const painel = tog.nextElementSibling;
+      if (painel) painel.remove();
+      else {
+        const p = el('div', 'tag-pick');
+        S.tags.forEach((tg) => {
+          const on = (k.tags || []).includes(tg.id);
+          const b = el('button', 'tag-chip' + (on ? ' on' : ''), tg.name);
+          b.style.setProperty('--tc', tg.c);
+          b.onclick = () => {
+            k.tags = k.tags || [];
+            if (on) k.tags = k.tags.filter((x) => x !== tg.id);
+            else k.tags.push(tg.id);
+            save();
+            render();
+          };
+          p.appendChild(b);
+        });
+        mid.appendChild(p);
+      }
+    };
+    chips.appendChild(tog);
+  }
+  if (chips.childNodes.length) mid.appendChild(chips);
+  r.append(mark, ck, mid);
   if (editavel || k.time) r.appendChild(timeCtl(k, editavel));
   const et = etiquetaMigrada(k);
   if (!dn && et && (k.from < view || k.moves > 0)) r.appendChild(el('span', 'from', et));
@@ -751,6 +895,125 @@ function rowNota(k, isT, t) {
     r.appendChild(d);
   }
   return r;
+}
+
+function renderFiltros() {
+  const bar = el('div', 'filtros');
+  const prio = el('div', 'filtro-grupo');
+  prio.appendChild(el('span', 'filtro-lbl', 'Prioridade'));
+  const allP = el('button', 'pill' + (!filterPrio ? ' on' : ''), 'Todas');
+  allP.onclick = () => {
+    filterPrio = '';
+    render();
+  };
+  prio.appendChild(allP);
+  PRIOS.forEach((p) => {
+    const b = el('button', 'pill' + (filterPrio === p.id ? ' on' : ''), p.nome);
+    b.style.setProperty('--pc', p.c);
+    b.onclick = () => {
+      filterPrio = filterPrio === p.id ? '' : p.id;
+      render();
+    };
+    prio.appendChild(b);
+  });
+  bar.appendChild(prio);
+
+  const tags = el('div', 'filtro-grupo');
+  tags.appendChild(el('span', 'filtro-lbl', 'Etiqueta'));
+  const allT = el('button', 'pill' + (!filterTag ? ' on' : ''), 'Todas');
+  allT.onclick = () => {
+    filterTag = '';
+    render();
+  };
+  tags.appendChild(allT);
+  S.tags.forEach((tg) => {
+    const b = el('button', 'pill' + (filterTag === tg.id ? ' on' : ''), tg.name);
+    b.style.setProperty('--pc', tg.c);
+    b.onclick = () => {
+      filterTag = filterTag === tg.id ? '' : tg.id;
+      render();
+    };
+    tags.appendChild(b);
+  });
+  const add = el('button', 'pill ghost', '+ etiqueta');
+  add.onclick = () => {
+    novaTag = !novaTag;
+    novaTagNome = '';
+    render();
+  };
+  tags.appendChild(add);
+  bar.appendChild(tags);
+
+  if (novaTag) {
+    const form = el('div', 'nova-tag');
+    const i = el('input');
+    i.placeholder = 'Nome da etiqueta';
+    i.maxLength = 24;
+    i.value = novaTagNome;
+    i.setAttribute('aria-label', 'Nome da nova etiqueta');
+    i.oninput = () => {
+      novaTagNome = i.value;
+    };
+    const ok = el('button', 'pill on', 'Criar');
+    const criar = () => {
+      const id = criarTag(novaTagNome);
+      if (id) {
+        novaTag = false;
+        novaTagNome = '';
+        render();
+      }
+    };
+    ok.onclick = criar;
+    i.onkeydown = (e) => {
+      if (e.key === 'Enter') criar();
+      if (e.key === 'Escape') {
+        novaTag = false;
+        render();
+      }
+    };
+    form.append(i, ok);
+    bar.appendChild(form);
+    setTimeout(() => i.focus(), 0);
+  }
+  return bar;
+}
+
+function metaNova() {
+  const w = el('div', 'meta-nova');
+  const prio = el('div', 'filtro-grupo');
+  prio.appendChild(el('span', 'filtro-lbl', 'Prioridade'));
+  const none = el('button', 'pill' + (!newPrio ? ' on' : ''), '—');
+  none.onclick = () => {
+    newPrio = '';
+    render();
+  };
+  prio.appendChild(none);
+  PRIOS.forEach((p) => {
+    const b = el('button', 'pill' + (newPrio === p.id ? ' on' : ''), p.nome);
+    b.style.setProperty('--pc', p.c);
+    b.onclick = () => {
+      newPrio = newPrio === p.id ? '' : p.id;
+      render();
+    };
+    prio.appendChild(b);
+  });
+  w.appendChild(prio);
+  if (S.tags.length) {
+    const tags = el('div', 'filtro-grupo');
+    tags.appendChild(el('span', 'filtro-lbl', 'Etiquetas'));
+    S.tags.forEach((tg) => {
+      const on = newTags.includes(tg.id);
+      const b = el('button', 'pill' + (on ? ' on' : ''), tg.name);
+      b.style.setProperty('--pc', tg.c);
+      b.onclick = () => {
+        newTags = on ? newTags.filter((x) => x !== tg.id) : [...newTags, tg.id];
+        render();
+      };
+      tags.appendChild(b);
+    });
+    w.appendChild(tags);
+  }
+  return w;
 }
 
 let ac = null;
@@ -942,6 +1205,16 @@ function fxStats(sid, mn) {
   });
   return { add, done };
 }
+function pendentesNoDia(mine, ds, t) {
+  const o = mine.filter((k) => onPage(k, ds) && !(k.done && k.date === ds) && !(k.date > ds))
+    .length;
+  const fo =
+    ds === t
+      ? S.fixed.filter((x) => x.sec === cur && fxActive(x, ds) && !fxDone(x, ds)).length
+      : 0;
+  return o + fo;
+}
+
 function renderMonth(c, mine, t) {
   const [y, m] = mon.split('-').map(Number),
     first = new Date(y, m - 1, 1),
@@ -989,34 +1262,31 @@ function renderMonth(c, mine, t) {
         (dn === 1 ? '' : 's'),
     ),
   );
+  const wrap = el('div', 'cal-wrap');
   const g = el('div', 'cal');
   ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].forEach((w) => g.appendChild(el('span', 'wd', w)));
-  for (let i = 0; i < off; i++) g.appendChild(el('span'));
+  for (let i = 0; i < off; i++) g.appendChild(el('span', 'day-pad'));
   for (let d = 1; d <= days; d++) {
     const ds = mon + '-' + String(d).padStart(2, '0'),
+      pend = pendentesNoDia(mine, ds, t),
       its = mine.filter((k) => onPage(k, ds)),
-      f = its.filter((k) => k.done && k.date === ds).length,
-      mg = its.filter((k) => k.date > ds).length,
-      o = its.length - f - mg;
-    const b = el('button', 'day' + (ds === t ? ' today' : '') + (ds === view ? ' sel' : ''));
+      f =
+        its.filter((k) => k.done && k.date === ds).length +
+        S.fixed.filter((x) => x.sec === cur && fxActive(x, ds) && fxDone(x, ds)).length;
+    const b = el(
+      'button',
+      'day' + (ds === t ? ' today' : '') + (ds === view ? ' sel' : '') + (pend ? ' has' : ''),
+    );
     b.appendChild(el('b', '', String(d)));
-    const fxd = S.fixed.filter(
-      (x) => x.sec === cur && fxActive(x, ds) && fxDone(x, ds),
-    ).length;
-    if (its.length || fxd)
-      b.appendChild(
-        el(
-          'small',
-          '',
-          [o ? o + ' ●' : '', mg ? mg + ' →' : '', f + fxd ? f + fxd + ' ✓' : '']
-            .filter(Boolean)
-            .join(' '),
-        ),
-      );
+    if (pend) b.appendChild(el('small', 'cnt', String(pend)));
+    else if (f) b.appendChild(el('small', 'ok', '✓'));
     b.disabled = ds > t;
     b.setAttribute(
       'aria-label',
-      'Dia ' + d + (its.length ? ', ' + o + ' pendentes, ' + f + ' concluídas' : ''),
+      'Dia ' +
+        d +
+        (ds === t ? ', hoje' : '') +
+        (pend ? ', ' + pend + ' pendente' + (pend > 1 ? 's' : '') : ''),
     );
     b.onclick = () => {
       view = ds;
@@ -1025,12 +1295,13 @@ function renderMonth(c, mine, t) {
     };
     g.appendChild(b);
   }
-  c.appendChild(g);
+  wrap.appendChild(g);
+  c.appendChild(wrap);
   c.appendChild(
     el(
       'p',
       'empty',
-      '● pendentes · → migradas · ✓ concluídas. Toque em um dia para abrir a página.',
+      'O número em cada dia é o total de pendentes. Toque em um dia para abrir a página.',
     ),
   );
 }
@@ -1057,6 +1328,100 @@ function renderMenu() {
   document.getElementById('tabs').style.display = d;
   document.getElementById('pages').style.display = d;
 }
+function tarefasDoEscopo() {
+  if (dashScope === 'all') return S.tasks.slice();
+  return S.tasks.filter((k) => k.sec === dashScope);
+}
+
+function secoesDoEscopo() {
+  if (dashScope === 'all') return S.secs.slice();
+  return S.secs.filter((s) => s.id === dashScope);
+}
+
+function semanasDoMes(mn) {
+  const [y, m] = mn.split('-').map(Number),
+    days = new Date(y, m, 0).getDate(),
+    out = [];
+  let start = 1;
+  while (start <= days) {
+    const ds = mn + '-' + String(start).padStart(2, '0'),
+      wd = parse(ds).getDay(),
+      end = Math.min(days, start + (6 - wd));
+    out.push({
+      start: mn + '-' + String(start).padStart(2, '0'),
+      end: mn + '-' + String(end).padStart(2, '0'),
+      label: start + '–' + end,
+    });
+    start = end + 1;
+  }
+  return out;
+}
+
+function svgConcluidasSemana(tasks, mn, color) {
+  const weeks = semanasDoMes(mn),
+    secs = secoesDoEscopo(),
+    vals = weeks.map((w) => {
+      let n = tasks.filter((k) => k.done && k.date >= w.start && k.date <= w.end).length;
+      let d = w.start;
+      while (d <= w.end) {
+        secs.forEach((s) => {
+          n += S.fixed.filter(
+            (f) => f.sec === s.id && fxActive(f, d) && fxDone(f, d),
+          ).length;
+        });
+        d = addDays(d, 1);
+      }
+      return n;
+    }),
+    mx = Math.max(1, ...vals),
+    W = 320,
+    H = 120,
+    pad = 28,
+    bw = (W - pad * 2) / Math.max(1, vals.length);
+  let bars = '';
+  vals.forEach((v, i) => {
+    const h = Math.round((v / mx) * (H - pad - 16)),
+      x = pad + i * bw + bw * 0.18,
+      y = H - 16 - h,
+      ww = bw * 0.64;
+    bars +=
+      '<rect x="' +
+      x.toFixed(1) +
+      '" y="' +
+      y +
+      '" width="' +
+      ww.toFixed(1) +
+      '" height="' +
+      h +
+      '" rx="3" fill="' +
+      color +
+      '"/>' +
+      '<text x="' +
+      (x + ww / 2).toFixed(1) +
+      '" y="' +
+      (H - 4) +
+      '" text-anchor="middle" font-size="10" fill="currentColor">' +
+      weeks[i].label +
+      '</text>' +
+      (v
+        ? '<text x="' +
+          (x + ww / 2).toFixed(1) +
+          '" y="' +
+          (y - 4) +
+          '" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">' +
+          v +
+          '</text>'
+        : '');
+  });
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+  svg.setAttribute('class', 'chart');
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', 'Concluídas por semana do mês');
+  svg.innerHTML = bars;
+  return svg;
+}
+
 function renderDash() {
   const t = today(),
     c = document.getElementById('canvas');
@@ -1084,7 +1449,28 @@ function renderDash() {
   });
   head.append(pv, el('h2', '', nm.charAt(0).toUpperCase() + nm.slice(1)), nx);
   c.appendChild(head);
-  const st = S.secs.map((s) => {
+
+  const scope = el('div', 'dash-scope');
+  scope.appendChild(el('span', 'filtro-lbl', 'Caderno'));
+  const allB = el('button', 'pill' + (dashScope === 'all' ? ' on' : ''), 'Todos juntos');
+  allB.onclick = () => {
+    dashScope = 'all';
+    render();
+  };
+  scope.appendChild(allB);
+  S.secs.forEach((s) => {
+    const b = el('button', 'pill' + (dashScope === s.id ? ' on' : ''), s.name);
+    b.style.setProperty('--pc', s.c);
+    b.onclick = () => {
+      dashScope = s.id;
+      render();
+    };
+    scope.appendChild(b);
+  });
+  c.appendChild(scope);
+
+  const tasks = tarefasDoEscopo();
+  const st = secoesDoEscopo().map((s) => {
     const mine = S.tasks.filter((k) => k.sec === s.id),
       inM = mine.filter((k) => (k.from || k.date).startsWith(dmon));
     const fi = fxStats(s.id, dmon);
@@ -1098,11 +1484,13 @@ function renderDash() {
   const A = st.reduce((a, x) => a + x.add, 0),
     D = st.reduce((a, x) => a + x.done, 0),
     P = st.reduce((a, x) => a + x.pend, 0),
+    taxa = A ? Math.round((D / A) * 100) : 0,
     mx = Math.max(1, ...st.flatMap((x) => [x.add, x.done]));
+
   const kp = el('div', 'kpis');
   [
-    [A, 'Adicionados'],
-    [D, 'Concluídos'],
+    [taxa + '%', 'Taxa do mês'],
+    [D, 'Concluídas'],
     [P, 'Ainda pendentes'],
   ].forEach(([v, l]) => {
     const d = el('div', 'kpi');
@@ -1111,31 +1499,143 @@ function renderDash() {
     kp.appendChild(d);
   });
   c.appendChild(kp);
-  const bar = (l, v, cl) => {
-    const b = el('div', 'bar');
-    b.appendChild(el('span', '', l));
-    const tr = el('span', 'trk'),
-      i = el('i', cl);
-    i.style.width = (v / mx) * 100 + '%';
-    tr.appendChild(i);
-    b.append(tr, el('span', 'v', String(v)));
-    return b;
-  };
-  st.forEach((x) => {
-    const r = el('div', 'srow');
-    r.style.setProperty('--c', x.s.c);
-    const h = el('h3', '', x.s.name);
-    h.appendChild(el('span', '', x.pend + ' pendente' + (x.pend === 1 ? '' : 's')));
-    r.append(h, bar('Adicionados', x.add, 'd'), bar('Concluídos', x.done, ''));
-    c.appendChild(r);
-  });
+
+  const chartBox = el('div', 'chart-box');
+  chartBox.appendChild(el('h3', '', 'Concluídas por semana'));
+  const cor =
+    dashScope === 'all'
+      ? '#7a3fb0'
+      : (S.secs.find((s) => s.id === dashScope) || { c: '#7a3fb0' }).c;
+  chartBox.appendChild(svgConcluidasSemana(tasks, dmon, cor));
+  c.appendChild(chartBox);
+
+  const adiadas = tasks
+    .filter((k) => (k.moves || 0) > 0)
+    .sort((a, b) => (b.moves || 0) - (a.moves || 0) || a.text.localeCompare(b.text))
+    .slice(0, 8);
+  const adi = el('div', 'adiadas');
+  adi.appendChild(el('h3', '', 'Mais adiadas'));
+  if (!adiadas.length) adi.appendChild(el('p', 'empty', 'Nenhuma tarefa migrada várias vezes.'));
+  else {
+    const ul = el('div', 'adi-list');
+    adiadas.forEach((k) => {
+      const row = el('button', 'adi-row');
+      const sc = S.secs.find((s) => s.id === k.sec);
+      row.appendChild(el('span', 'adi-txt', k.text));
+      row.appendChild(
+        el(
+          'span',
+          'adi-meta',
+          (sc ? sc.name + ' · ' : '') + k.moves + '× · ' + fmtDM(k.from || k.date),
+        ),
+      );
+      row.onclick = () => {
+        cur = k.sec;
+        view = k.date;
+        monthMode = false;
+        menu = 'tarefas';
+        busca = '';
+        const bi = document.getElementById('busca');
+        if (bi) bi.value = '';
+        render();
+      };
+      ul.appendChild(row);
+    });
+    adi.appendChild(ul);
+  }
+  c.appendChild(adi);
+
+  if (dashScope === 'all' && st.length > 1) {
+    const bar = (l, v, cl) => {
+      const b = el('div', 'bar');
+      b.appendChild(el('span', '', l));
+      const tr = el('span', 'trk'),
+        i = el('i', cl);
+      i.style.width = (v / mx) * 100 + '%';
+      tr.appendChild(i);
+      b.append(tr, el('span', 'v', String(v)));
+      return b;
+    };
+    st.forEach((x) => {
+      const r = el('div', 'srow');
+      r.style.setProperty('--c', x.s.c);
+      const h = el('h3', '', x.s.name);
+      h.appendChild(el('span', '', x.pend + ' pendente' + (x.pend === 1 ? '' : 's')));
+      r.append(h, bar('Adicionados', x.add, 'd'), bar('Concluídos', x.done, ''));
+      c.appendChild(r);
+    });
+  }
+
   c.appendChild(
     el(
       'p',
       'empty',
-      'Adicionados: notas criadas no mês. Concluídos: notas finalizadas no mês. Cada tarefa fixa conta 1 por dia.',
+      'Taxa do mês: concluídas ÷ adicionadas (incluindo fixas por dia). Mais adiadas: notas migradas com mais frequência.',
     ),
   );
+}
+
+function renderBusca() {
+  const q = busca.trim().toLowerCase(),
+    c = document.getElementById('canvas'),
+    s = sec(),
+    t = today();
+  c.innerHTML = '';
+  document.getElementById('body').style.setProperty('--c', s.c);
+  document.getElementById('tabs').style.display = '';
+  document.getElementById('pages').style.display = 'none';
+  c.appendChild(el('h2', '', 'Busca'));
+  c.appendChild(el('p', 'meta', s.name + ' · resultados em todos os dias'));
+  const hits = S.tasks
+    .filter((k) => k.sec === cur && k.text.toLowerCase().includes(q))
+    .sort((a, b) => b.date.localeCompare(a.date) || a.text.localeCompare(b.text));
+  const fixHits = S.fixed.filter(
+    (f) => f.sec === cur && f.text.toLowerCase().includes(q),
+  );
+  const box = el('div', 'notes busca-res');
+  if (!hits.length && !fixHits.length)
+    box.appendChild(el('p', 'empty', 'Nada encontrado para “' + busca.trim() + '”.'));
+  fixHits.forEach((f) => {
+    const r = el('button', 'busca-row');
+    r.appendChild(el('span', 'txt', f.text));
+    r.appendChild(el('span', 'from', '📌 fixa'));
+    r.onclick = () => {
+      busca = '';
+      const bi = document.getElementById('busca');
+      if (bi) bi.value = '';
+      view = t;
+      monthMode = false;
+      menu = 'tarefas';
+      render();
+    };
+    box.appendChild(r);
+  });
+  hits.forEach((k) => {
+    const r = el('button', 'busca-row' + (k.done ? ' done' : ''));
+    if (k.prio) {
+      const mark = el('span', 'prio-mark p-' + k.prio);
+      r.appendChild(mark);
+    }
+    r.appendChild(el('span', 'txt', k.text));
+    r.appendChild(
+      el(
+        'span',
+        'from',
+        fmtDM(k.date) + (k.done ? ' · feita' : '') + (k.moves ? ' · ' + k.moves + '×' : ''),
+      ),
+    );
+    r.onclick = () => {
+      busca = '';
+      const bi = document.getElementById('busca');
+      if (bi) bi.value = '';
+      view = k.date;
+      monthMode = false;
+      menu = 'tarefas';
+      render();
+    };
+    box.appendChild(r);
+  });
+  c.appendChild(box);
 }
 function renderRing() {
   const r = document.getElementById('ring');
@@ -1243,6 +1743,27 @@ document.getElementById('test').onclick = () => {
       new Notification('Meu caderno', { body: 'Som e notificação de teste.' });
   } catch (e) {}
 };
+document.getElementById('tema').onclick = () => alternarTema();
+(() => {
+  const bi = document.getElementById('busca');
+  if (!bi) return;
+  bi.value = busca;
+  bi.oninput = () => {
+    busca = bi.value;
+    if (busca.trim()) {
+      monthMode = false;
+      menu = 'tarefas';
+    }
+    render();
+  };
+  bi.onkeydown = (e) => {
+    if (e.key === 'Escape') {
+      busca = '';
+      bi.value = '';
+      render();
+    }
+  };
+})();
 // Com sincronizacao ligada, o caderno so aparece depois do login.
 if (sync.ligado) {
   const app0 = document.getElementById('app');
