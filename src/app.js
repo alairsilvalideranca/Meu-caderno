@@ -2105,7 +2105,11 @@ function renderEntrada() {
   }
 
   cartao.appendChild(
-    el('p', 'sub', 'Entre com sua conta para abrir o caderno. Sem login não dá para usar.'),
+    el(
+      'p',
+      'sub',
+      'Entre com a mesma conta em todos os aparelhos. As notas ficam ligadas a esse login.',
+    ),
   );
 
   if (!jaInstalado) {
@@ -2237,12 +2241,20 @@ function renderConta() {
     (u.email || nome) + (RECADO[sync.comoEsta()] ? ' · ' + RECADO[sync.comoEsta()] : '');
   box.appendChild(av);
 
-  if (sync.comoEsta() === 'erro') {
-    box.appendChild(el('span', 'estado ruim', RECADO.erro));
+  const info = el('div', 'conta-info');
+  if (u.email) info.appendChild(el('span', 'estado email', u.email));
+  const st = RECADO[sync.comoEsta()];
+  if (st) {
+    info.appendChild(
+      el('span', 'estado' + (sync.comoEsta() === 'erro' ? ' ruim' : ''), st),
+    );
   }
+  box.appendChild(info);
 
   const sair = el('button', 'btn-sair', 'Sair');
-  sair.onclick = () => sync.sair();
+  sair.onclick = () => {
+    sync.flush().finally(() => sync.sair());
+  };
   box.appendChild(sair);
 }
 
@@ -2571,8 +2583,9 @@ if (sync.ligado) {
   // Esconde o caderno ate saber se ha sessao; o HTML offline nao passa por aqui.
   mostrarApp(false);
   renderEntrada();
-  sync.comecar(S).then((remoto) => {
+  sync.comecar(S, { updatedAt }).then((remoto) => {
     if (remoto) adotar(remoto);
+    else sync.guardar(S);
     renderTelaConta();
   });
   sync.formas().then((f) => {
@@ -2592,10 +2605,15 @@ function tick() {
   }
 }
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) {
+  if (document.hidden) {
+    sync.flush().catch(() => {});
+  } else {
     tick();
     checkAlarms();
   }
+});
+window.addEventListener('pagehide', () => {
+  sync.flush().catch(() => {});
 });
 setInterval(tick, 60000);
 setInterval(checkAlarms, 15000);

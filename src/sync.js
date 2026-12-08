@@ -106,11 +106,11 @@ export async function sair() {
 async function baixar() {
   const { data, error } = await sb
     .from('cadernos')
-    .select('data')
+    .select('data, updated_at')
     .eq('user_id', usuario.id)
     .maybeSingle();
   if (error) throw error;
-  return data ? data.data : null;
+  return data || null;
 }
 
 async function subir(S) {
@@ -120,6 +120,22 @@ async function subir(S) {
     .from('cadernos')
     .upsert({ user_id: usuario.id, data: JSON.parse(corpo) }, { onConflict: 'user_id' });
   if (error) throw error;
+}
+
+/** Quantidade de conteúdo útil no caderno (notas + recorrentes). */
+export function peso(dados) {
+  if (!dados || typeof dados !== 'object') return 0;
+  const tasks = Array.isArray(dados.tasks) ? dados.tasks.length : 0;
+  const fixed = Array.isArray(dados.fixed) ? dados.fixed.length : 0;
+  const tags = Array.isArray(dados.tags) ? dados.tags.length : 0;
+  return tasks + fixed + tags;
+}
+
+function dadosDe(remoto) {
+  if (!remoto) return null;
+  if (remoto.data && typeof remoto.data === 'object') return remoto.data;
+  if (Array.isArray(remoto.secs)) return remoto;
+  return null;
 }
 
 function escutar() {
@@ -139,11 +155,14 @@ function escutar() {
         if (!vindo) return;
         // Ignora o eco da propria gravacao.
         if (JSON.stringify(vindo) === ultimoEnviado) return;
+        if (peso(vindo) === 0 && peso(pendente) > 0) return;
         aoChegar(vindo);
       },
     )
     .subscribe();
 }
+
+let pendente = null;
 
 /**
  * Grava o caderno no Supabase, no maximo uma vez por segundo, para uma rajada
@@ -151,24 +170,37 @@ function escutar() {
  */
 export function guardar(S) {
   if (!sb || !usuario) return;
+  pendente = S;
   clearTimeout(envioAgendado);
   marca('gravando');
-  envioAgendado = setTimeout(async () => {
-    try {
-      await subir(S);
-      marca('guardado');
-    } catch (e) {
-      marca('erro');
-    }
+  envioAgendado = setTimeout(() => {
+    flush().catch(() => {});
   }, 1000);
+}
+
+/** Envia imediatamente o que estiver pendente (troca de aba, fechar, login). */
+export async function flush() {
+  if (!sb || !usuario || !pendente) return;
+  clearTimeout(envioAgendado);
+  envioAgendado = null;
+  const S = pendente;
+  pendente = null;
+  marca('gravando');
+  try {
+    await subir(S);
+    marca('guardado');
+  } catch (e) {
+    pendente = S;
+    marca('erro');
+    throw e;
+  }
 }
 
 /**
  * Liga a sincronizacao. Devolve o caderno que deve valer a partir de agora:
- * o que estava na nuvem, ou null quando a conta ainda nao tem nada guardado e
- * o que esta no aparelho e que deve subir.
+ * o da nuvem, ou null quando o aparelho deve manter o local (e subir).
  */
-export async function comecar(local) {
+export async function comecar(local, meta = {}) {
   if (!sb) return null;
 
   const { data } = await sb.auth.getSession();
@@ -177,7 +209,9 @@ export async function comecar(local) {
   sb.auth.onAuthStateChange((_evento, sessao) => {
     const antes = usuario && usuario.id;
     usuario = sessao ? sessao.user : null;
-    if ((usuario && usuario.id) !== antes) window.location.reload();
+    if ((usuario && usuario.id) !== antes) {
+      flush().finally(() => window.location.reload());
+    }
   });
 
   if (!usuario) {
@@ -187,15 +221,41 @@ export async function comecar(local) {
 
   marca('lendo');
   try {
-    const remoto = await baixar();
+    const linha = await baixar();
+    const remoto = dadosDe(linha);
     escutar();
-    if (remoto && remoto.secs && remoto.secs.length) {
+
+    const pLocal = peso(local);
+    const pRemoto = peso(remoto);
+    const updatedAtLocal = meta.updatedAt || null;
+
+    // Nuvem vazia / sem secoes: sobe o que esta no aparelho.
+    if (!remoto || !Array.isArray(remoto.secs) || !remoto.secs.length) {
+      await subir(local || { secs: [], tasks: [], fixed: [], fixdone: {}, tags: [] });
       marca('guardado');
-      return remoto;
+      return null;
     }
-    await subir(local);
+
+    // Nuvem sem notas, mas o aparelho tem: nao apaga o local — sobe o local.
+    if (pRemoto === 0 && pLocal > 0) {
+      await subir(local);
+      marca('guardado');
+      return null;
+    }
+
+    // Os dois tem conteudo: fica o mais novo pela updated_at, senao o remoto.
+    if (pLocal > 0 && pRemoto > 0 && updatedAtLocal && linha && linha.updated_at) {
+      const tLocal = Date.parse(updatedAtLocal);
+      const tRemoto = Date.parse(linha.updated_at);
+      if (!Number.isNaN(tLocal) && !Number.isNaN(tRemoto) && tLocal > tRemoto) {
+        await subir(local);
+        marca('guardado');
+        return null;
+      }
+    }
+
     marca('guardado');
-    return null;
+    return remoto;
   } catch (e) {
     marca('erro');
     return null;
