@@ -2275,11 +2275,19 @@ function adotar(remoto) {
   const env = store.desembrulhar(remoto);
   const dados = env ? env.data : remoto;
   if (!dados || !dados.secs || !dados.secs.length) return;
+  // Evita re-render inutil quando o payload e identico ao atual.
+  try {
+    if (JSON.stringify(dados) === JSON.stringify(S)) {
+      updatedAt = (env && env.updatedAt) || updatedAt || new Date().toISOString();
+      return;
+    }
+  } catch (e) {}
   S = normalizar(dados);
   updatedAt = (env && env.updatedAt) || new Date().toISOString();
   if (!S.secs.some((x) => x.id === cur)) cur = S.secs[0].id;
-  store.gravar(S);
-  render();
+  const envLocal = store.gravar(S);
+  updatedAt = envLocal.updatedAt || updatedAt;
+  if (!precisaEntrar()) render();
 }
 
 function emCampoDigitavel(alvo) {
@@ -2610,6 +2618,13 @@ document.addEventListener('visibilitychange', () => {
   } else {
     tick();
     checkAlarms();
+    // Ao voltar para o app, envia o pendente e puxa o que mudou no outro aparelho.
+    sync
+      .flush()
+      .catch(() => {})
+      .finally(() => {
+        if (sync.quem()) sync.puxarAgora().catch(() => {});
+      });
   }
 });
 window.addEventListener('pagehide', () => {

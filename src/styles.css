@@ -9,13 +9,13 @@ button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible,input:focus-visible,[contenteditable]:focus-visible{outline:2px solid var(--c,var(--accent));outline-offset:2px}
 .app{max-width:900px;margin:0 auto;display:flex;flex-direction:column;min-height:100vh}
 .top{padding:14px 14px 0;display:flex;flex-direction:column;gap:12px}
-.brandbar{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--sheet);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
-.brand{display:flex;align-items:center;gap:12px;min-width:0}
-.brand-ico{flex:none;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 28%,var(--sheet));color:var(--accent)}
-.brand-txt{min-width:0}
-.brand-txt h1{margin:0;font-size:18px;font-weight:700;line-height:1.15}
+.brandbar{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--sheet);border:1px solid var(--line);border-radius:16px;padding:12px 14px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px;min-width:0;flex:1 1 auto}
+.brand-ico{flex:none;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 28%,var(--sheet));color:var(--accent);position:relative;z-index:1}
+.brand-txt{min-width:0;overflow:hidden}
+.brand-txt h1{margin:0;font-size:18px;font-weight:700;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .brand-sub{margin:2px 0 0;color:var(--faint);font-size:12.5px}
-.brand-actions{display:flex;align-items:center;gap:8px;flex:none}
+.brand-actions{display:flex;align-items:center;gap:8px;flex:none;min-width:0}
 .ico-btn{flex:none;width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--sheet);color:var(--ink);display:grid;place-items:center;padding:0}
 .ico-btn:hover{background:var(--side)}
 .navrow{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px}
@@ -67,8 +67,14 @@ button:focus-visible,input:focus-visible,[contenteditable]:focus-visible{outline
 .conta .btn-sair{flex:none;border:1px solid var(--line);background:var(--sheet);color:var(--faint);border-radius:10px;padding:8px 12px;font-size:13px;font-weight:600}
 .conta .btn-sair:hover{color:var(--ink);background:var(--side)}
 @media (max-width:640px){
-  .conta .estado{display:none}
+  .conta .estado,.conta-info{display:none}
   .brand-sub{display:none}
+  .brandbar{align-items:stretch}
+  .brand{flex:1 1 auto;min-width:140px}
+  .brand-actions{flex:1 1 100%;width:100%;justify-content:flex-start;gap:6px}
+  .busca-wrap{flex:1 1 auto;min-width:0}
+  .busca{width:100%;max-width:none}
+  .conta{margin-left:auto}
 }
 .entrada{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:28px 16px;background:
   radial-gradient(900px 420px at 12% -10%, color-mix(in srgb,var(--accent) 18%,transparent), transparent 60%),
@@ -148,8 +154,8 @@ button:focus-visible,input:focus-visible,[contenteditable]:focus-visible{outline
 .row[draggable="true"]{cursor:grab}
 .row[draggable="true"]:active{cursor:grabbing}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-.busca-wrap{display:flex;align-items:center}
-.busca{width:120px;max-width:28vw;border:1px solid var(--line);background:var(--side);color:var(--ink);border-radius:10px;padding:8px 10px;font:inherit;font-size:13px}
+.busca-wrap{display:flex;align-items:center;min-width:0}
+.busca{width:132px;border:1px solid var(--line);background:var(--side);color:var(--ink);border-radius:10px;padding:8px 10px;font:inherit;font-size:13px;min-width:0}
 .busca:focus{outline:2px solid var(--accent);outline-offset:1px}
 .filtros,.meta-nova,.dash-scope{display:flex;flex-direction:column;gap:8px;margin:12px 0 4px}
 .filtro-grupo{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
@@ -206,7 +212,5 @@ button:focus-visible,input:focus-visible,[contenteditable]:focus-visible{outline
  .day{min-height:44px;padding:3px 1px;border-radius:6px}
  .day b{font-size:12px}
  .day small{font-size:10px}
- .busca{width:96px}
- .brand-actions{gap:6px}
  .kpis{grid-template-columns:1fr;gap:6px}
 }

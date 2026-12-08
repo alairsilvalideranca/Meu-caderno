@@ -138,6 +138,22 @@ function dadosDe(remoto) {
   return null;
 }
 
+let pollTimer = null;
+let ultimoRemoto = null;
+
+function receberDeFora(vindo) {
+  if (!vindo) return;
+  const corpo = JSON.stringify(vindo);
+  // Ignora o eco da propria gravacao.
+  if (corpo === ultimoEnviado) return;
+  if (ultimoRemoto && corpo === ultimoRemoto) return;
+  if (peso(vindo) === 0 && peso(pendente) > 0) return;
+  // Se ainda ha envio pendente local mais novo, nao sobrescreve.
+  if (pendente && peso(pendente) >= peso(vindo)) return;
+  ultimoRemoto = corpo;
+  aoChegar(vindo);
+}
+
 function escutar() {
   if (canal) sb.removeChannel(canal);
   canal = sb
@@ -151,22 +167,40 @@ function escutar() {
         filter: `user_id=eq.${usuario.id}`,
       },
       (msg) => {
-        const vindo = msg.new && msg.new.data;
-        if (!vindo) return;
-        // Ignora o eco da propria gravacao.
-        if (JSON.stringify(vindo) === ultimoEnviado) return;
-        if (peso(vindo) === 0 && peso(pendente) > 0) return;
-        aoChegar(vindo);
+        receberDeFora(msg.new && msg.new.data);
       },
     )
-    .subscribe();
+    .subscribe((status) => {
+      if (status === 'SUBSCRIBED') marca(estado === 'erro' ? 'erro' : 'guardado');
+      if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+        // O poll abaixo cobre falha de realtime.
+      }
+    });
+
+  if (pollTimer) clearInterval(pollTimer);
+  pollTimer = setInterval(() => {
+    if (!usuario || document.hidden) return;
+    puxarSilencioso().catch(() => {});
+  }, 4000);
+}
+
+async function puxarSilencioso() {
+  if (!sb || !usuario) return;
+  const linha = await baixar();
+  const remoto = dadosDe(linha);
+  if (remoto) receberDeFora(remoto);
+}
+
+/** Puxa a versao da nuvem agora (ao voltar para o app, por exemplo). */
+export async function puxarAgora() {
+  return puxarSilencioso();
 }
 
 let pendente = null;
 
 /**
- * Grava o caderno no Supabase, no maximo uma vez por segundo, para uma rajada
- * de edicoes nao virar uma rajada de requisicoes.
+ * Grava o caderno no Supabase com debounce curto, para o outro aparelho
+ * ver a mudanca quase na hora.
  */
 export function guardar(S) {
   if (!sb || !usuario) return;
@@ -175,7 +209,7 @@ export function guardar(S) {
   marca('gravando');
   envioAgendado = setTimeout(() => {
     flush().catch(() => {});
-  }, 1000);
+  }, 350);
 }
 
 /** Envia imediatamente o que estiver pendente (troca de aba, fechar, login). */
